@@ -227,3 +227,50 @@ body:has(.upbar:not([hidden])) .content { padding-bottom: calc(90px + var(--safe
 .stage-choices .btn { flex: 1; background: #e3eaef; color: var(--navy); }
 .stage-choices .btn.on { background: var(--navy); color: #fff; }
 #stage-sheet { z-index: 90; }
+
+/* ======== v1.3 — matches atticsafe.com (Montserrat, white header, uppercase buttons) ======== */
+@font-face { font-family: Montserrat; font-weight: 500; font-display: swap; src: url(fonts/montserrat-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Montserrat; font-weight: 600; font-display: swap; src: url(fonts/montserrat-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Montserrat; font-weight: 700; font-display: swap; src: url(fonts/montserrat-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: Montserrat; font-weight: 800; font-display: swap; src: url(fonts/montserrat-latin-800-normal.woff2) format('woff2'); }
+:root { --text: #33393f; --muted: #6a7178; --bg: #f4f4f4; --line: #e3e7ea; --head: Montserrat, -apple-system, BlinkMacSystemFont, sans-serif; }
+body { background: var(--bg); }
+h1, h2, h3, .section-title, .gal-day, .field-label, label, .summary b, .job-item b, .gal-job h3, .sheet h2 { font-family: var(--head); }
+
+/* header: white, like the website */
+.topbar { background: #fff; color: var(--navy); border-bottom: 1px solid var(--line); box-shadow: 0 1px 8px rgba(0,0,0,.04); padding-top: calc(8px + var(--safe-top)); padding-bottom: 8px; }
+.topbar-title .brand { font-family: var(--head); font-weight: 700; color: var(--navy); font-size: 18px; }
+.topbar-title small { color: var(--muted); font-size: 13px; }
+.top-logo { height: 40px; width: auto; display: block; margin-bottom: 1px; align-self: flex-start; }
+.icon-btn { color: var(--navy); }
+.icon-btn:active { background: #eef2f5; }
+.pill { font-family: var(--head); font-weight: 600; font-size: 13px; }
+
+/* buttons: Montserrat, uppercase, 7px corners — same as "GET A QUOTE" / "CALL" on the site */
+.btn { font-family: var(--head); font-weight: 600; text-transform: uppercase; letter-spacing: .3px; border-radius: 7px; font-size: 16px; }
+.btn-xl { font-size: 19px; }
+.btn-secondary { border-width: 2px; border-color: var(--navy); color: var(--navy); }
+.btn-navy { background: var(--navy); }
+.menu { border-radius: 10px; }
+.menu button { font-family: var(--head); font-weight: 600; font-size: 15px; }
+
+/* login: white with the logo */
+#screen-login { background: #fff; color: var(--navy); }
+.login-logo { width: 230px; height: auto; border-radius: 0; }
+#screen-login h1 { font-family: var(--head); font-weight: 700; font-size: 22px; color: var(--navy); margin-top: 4px; }
+#screen-login .muted { color: var(--muted); }
+#screen-login .error { color: var(--red); }
+.pin-dots span { border-color: var(--navy); }
+.pin-dots span.on { background: var(--green); border-color: var(--green); }
+.keypad button { background: var(--bg); color: var(--navy); font-family: var(--head); font-weight: 600; }
+.keypad button:active { background: #e2e8ec; }
+.keypad .key-small { font-size: 15px; text-transform: uppercase; }
+.keypad .key-ok { background: var(--green); color: #fff; text-transform: uppercase; font-size: 16px; }
+
+/* cards & lists */
+.job-item { border-radius: 10px; border-color: var(--line); }
+.job-item b { font-weight: 700; }
+.section-title { font-weight: 700; }
+.stage-bar button { font-family: var(--head); font-weight: 600; }
+.share-box, .gal-job, .summary div, .up-item { border-color: var(--line); }
+.upbar { font-size: 15px; }

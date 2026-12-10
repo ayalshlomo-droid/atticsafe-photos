@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>AtticSafe Photos</title>
-  <meta name="theme-color" content="#003e60">
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="AtticSafe">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/montserrat-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -19,8 +20,8 @@
 <!-- LOGIN -->
 <section id="screen-login" class="screen">
   <div class="login-wrap">
-    <img src="icons/icon-192.png" alt="" class="login-logo">
-    <h1>AtticSafe Photos</h1>
+    <img src="brand/logo.png" alt="Attic Safe" class="login-logo">
+    <h1>Job Photos</h1>
     <p class="muted">Enter your PIN</p>
     <div class="pin-dots" id="pin-dots"></div>
     <p class="error" id="login-error" role="alert"></p>
@@ -37,7 +38,7 @@
 <section id="screen-jobs" class="screen" hidden>
   <header class="topbar">
     <div class="topbar-title">
-      <span class="brand">AtticSafe</span>
+      <img src="brand/logo.png" alt="Attic Safe" class="top-logo">
       <small id="who"></small>
     </div>
     <button class="pill" id="btn-queue" hidden></button>

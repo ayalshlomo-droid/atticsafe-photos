@@ -787,7 +787,8 @@
 
   /* ---------------- customer link (owners) ---------------- */
   let shareJob = null, sharePhotos = [], shareToken = '';
-  const customerUrl = (t) => new URL('customer.html?t=' + t, location.href).href;
+  // Short customer link:  https://…/v#k3Xa9QmB
+  const customerUrl = (t) => (CFG.CUSTOMER_LINK_BASE || new URL('v', location.href).href.split('#')[0]) + '#' + t;
 
   $('btn-share').addEventListener('click', () => {
     if (!currentJob || String(currentJob.id).startsWith('local-')) { toast('This job is not in Drive yet. Try again when it has uploaded.'); return; }
@@ -899,9 +900,9 @@
   $('share-send').addEventListener('click', async () => {
     if (!sharePhotos.some((p) => p.shown) && !confirm('No photos are visible to the customer yet. Send the link anyway?')) return;
     const url = customerUrl(shareToken);
-    const text = 'Hi ' + shareJob.customer + ', here are the photos of your job from AtticSafe:';
+    const text = 'Hi ' + shareJob.customer + ', here are the photos of your project from Attic Safe:';
     if (navigator.share) {
-      try { await navigator.share({ title: 'Your AtticSafe job photos', text, url }); } catch (e) { /* cancelled */ }
+      try { await navigator.share({ title: 'Your Attic Safe project photos', text, url }); } catch (e) { /* cancelled */ }
     } else {
       location.href = 'sms:?&body=' + encodeURIComponent(text + ' ' + url);
     }

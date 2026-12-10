@@ -6,4 +6,7 @@ window.ATTICSAFE_CONFIG = {
   // Photo size before upload. 1600 px on the long side ≈ 250–450 KB per photo.
   MAX_PHOTO_SIZE: 1600,
   JPEG_QUALITY: 0.8,
+
+  // Where customer links point. Empty = same address as this app (…/v#code).
+  CUSTOMER_LINK_BASE: '',
 };

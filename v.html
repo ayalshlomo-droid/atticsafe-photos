@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ffffff">
+  <title>Your project photos · Attic Safe</title>
+  <meta property="og:title" content="Your project photos · Attic Safe">
+  <meta property="og:description" content="Before, during and after photos of your Attic Safe project.">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/montserrat-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: Montserrat; font-weight: 500; font-display: swap; src: url(fonts/montserrat-latin-500-normal.woff2) format('woff2'); }
+    @font-face { font-family: Montserrat; font-weight: 600; font-display: swap; src: url(fonts/montserrat-latin-600-normal.woff2) format('woff2'); }
+    @font-face { font-family: Montserrat; font-weight: 700; font-display: swap; src: url(fonts/montserrat-latin-700-normal.woff2) format('woff2'); }
+    :root { --green: #78bc61; --green-dark: #5e9f49; --navy: #003e60; --text: #54595f; --line: #e6ebef; --soft: #f4f4f4; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--text); background: #fff; line-height: 1.5; }
+    [hidden] { display: none !important; }
+    .mont { font-family: Montserrat, -apple-system, sans-serif; }
+    a { color: inherit; }
+
+    /* header — like atticsafe.com */
+    .top { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line);
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .top img { height: 46px; width: auto; display: block; }
+    .top .acts { display: flex; gap: 8px; }
+    .btn { font-family: Montserrat, sans-serif; font-weight: 600; text-transform: uppercase; font-size: 14px; letter-spacing: .3px;
+      border-radius: 7px; padding: 10px 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover { background: var(--green-dark); }
+    .btn-outline { background: #fff; color: var(--navy); border-color: var(--navy); }
+    .btn-big { font-size: 16px; padding: 15px 22px; }
+    @media (max-width: 520px) { .top .quote { display: none; } .top img { height: 40px; } }
+
+    /* hero */
+    .hero { background: var(--navy); color: #fff; padding: 30px 20px 34px; text-align: center; }
+    .kicker { color: var(--green); font-family: Montserrat, sans-serif; font-weight: 600; font-size: 15px; letter-spacing: .5px; margin: 0; }
+    .hero h1 { font-family: Montserrat, sans-serif; font-weight: 700; font-size: clamp(28px, 7vw, 46px); line-height: 1.15; margin: 8px 0 6px; }
+    .hero .addr { color: #b9d3e2; margin: 0 0 20px; font-size: 16px; }
+
+    main { max-width: 1040px; margin: 0 auto; padding: 8px 16px 30px; }
+    .tabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 20px 0 0; }
+    .tabs a { text-decoration: none; font-family: Montserrat, sans-serif; font-weight: 600; font-size: 14px; color: var(--navy); background: var(--soft); border-radius: 99px; padding: 8px 15px; }
+    section { margin-top: 30px; }
+    h2 { font-family: Montserrat, sans-serif; color: var(--navy); font-size: 24px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px; }
+    h2 .n { background: var(--green); color: #fff; font-size: 13px; border-radius: 99px; padding: 2px 10px; font-weight: 600; }
+    .sub { margin: 2px 0 12px; font-size: 15px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 12px; } }
+    @media (min-width: 940px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+    .ph { aspect-ratio: 1; border: 0; padding: 0; border-radius: 10px; overflow: hidden; background: var(--soft); cursor: pointer; position: relative; }
+    .ph img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .3s, transform .3s; }
+    .ph img.ok { opacity: 1; }
+    .ph:hover img { transform: scale(1.03); }
+    .msg { background: var(--soft); border-radius: 14px; padding: 30px 20px; text-align: center; margin-top: 26px; }
+    .msg b { display: block; color: var(--navy); font-family: Montserrat, sans-serif; font-size: 19px; margin-bottom: 6px; }
+
+    footer { background: var(--soft); text-align: center; padding: 28px 16px calc(28px + env(safe-area-inset-bottom, 0px)); margin-top: 20px; font-size: 15px; }
+    footer img { height: 54px; width: auto; }
+    footer p { margin: 8px 0; }
+    footer .call { font-family: Montserrat, sans-serif; font-weight: 700; color: var(--navy); font-size: 20px; text-decoration: none; }
+
+    /* full-screen swipe viewer */
+    .viewer { position: fixed; inset: 0; z-index: 20; background: #0b141b; display: flex; flex-direction: column; }
+    .vbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; color: #fff; }
+    .vstage { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 14px; text-transform: uppercase; letter-spacing: .4px; padding: 5px 12px; border-radius: 99px; background: var(--green); color: #fff; }
+    .vstage.before { background: #2f6f95; } .vstage.during { background: #d08a1c; } .vstage.after { background: var(--green); }
+    .vcount { flex: 1; font-family: Montserrat, sans-serif; font-weight: 600; font-size: 15px; color: #cfd8de; }
+    .vclose { background: rgba(255,255,255,.14); border: 0; color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+    .track { flex: 1; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+    .track::-webkit-scrollbar { display: none; }
+    .slide { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; padding: 4px; }
+    .slide img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; border-radius: 4px; }
+    .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff; font-size: 30px; cursor: pointer; }
+    .nav.prev { left: 12px; } .nav.next { right: 12px; }
+    .nav:disabled { opacity: .25; }
+    @media (hover: none) { .nav { display: none; } }
+    .vchips { display: flex; gap: 8px; justify-content: center; padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .vchips button { font-family: Montserrat, sans-serif; font-weight: 600; font-size: 14px; border: 1.5px solid rgba(255,255,255,.35); background: transparent; color: #fff; border-radius: 99px; padding: 8px 16px; cursor: pointer; }
+    .vchips button.on { background: #fff; color: var(--navy); border-color: #fff; }
+    .hint { position: absolute; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: rgba(0,0,0,.65); color: #fff;
+      font-family: Montserrat, sans-serif; font-weight: 600; font-size: 14px; padding: 8px 16px; border-radius: 99px; pointer-events: none; transition: opacity .6s; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a href="https://atticsafe.com/" aria-label="Attic Safe website"><img src="brand/logo.png" alt="Attic Safe"></a>
+    <div class="acts">
+      <a class="btn btn-green quote" href="https://atticsafe.com/" target="_blank" rel="noopener">Get a quote</a>
+      <a class="btn btn-outline" href="tel:+15127669089">Call</a>
+    </div>
+  </header>
+
+  <div class="hero">
+    <p class="kicker">YOUR PROJECT PHOTOS</p>
+    <h1 id="title">Loading…</h1>
+    <p class="addr" id="addr"></p>
+    <button class="btn btn-green btn-big" id="view-all" hidden>▶ View photos</button>
+  </div>
+
+  <main>
+    <div class="msg" id="msg" hidden></div>
+    <nav class="tabs" id="tabs" hidden></nav>
+    <div id="sections"></div>
+  </main>
+
+  <footer>
+    <img src="brand/logo.png" alt="Attic Safe">
+    <p>Professional Attic Cleaning, Insulation &amp; Rodent Proofing<br>Serving Austin &amp; Surrounding Areas</p>
+    <p><a class="call" href="tel:+15127669089">(512) 766-9089</a></p>
+    <p><a href="https://atticsafe.com/" target="_blank" rel="noopener">atticsafe.com</a></p>
+  </footer>
+
+  <div class="viewer" id="viewer" hidden role="dialog" aria-label="Photo viewer">
+    <div class="vbar">
+      <span class="vstage" id="v-stage"></span>
+      <span class="vcount" id="v-count"></span>
+      <button class="vclose" id="v-close" aria-label="Close">✕</button>
+    </div>
+    <div class="track" id="track"></div>
+    <button class="nav prev" id="v-prev" aria-label="Previous photo">‹</button>
+    <button class="nav next" id="v-next" aria-label="Next photo">›</button>
+    <div class="vchips" id="v-chips"></div>
+    <div class="hint" id="v-hint">Swipe to see more ›</div>
+  </div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var API = (window.ATTICSAFE_CONFIG || {}).API_URL;
+  // Link looks like  …/v#k3Xa9QmB   (old long links …/customer.html?t=… are sent here too)
+  var token = (location.hash || '').replace(/^#/, '') || new URLSearchParams(location.search).get('t') || '';
+  token = token.replace(/[^A-Za-z0-9]/g, '');
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var STAGES = [
+    ['before', 'Before', 'How it looked when we arrived'],
+    ['during', 'During', 'The work in progress'],
+    ['after', 'After', 'The finished job'],
+    ['', 'More photos', ''],
+  ];
+  var order = [];          // every photo, Before → During → After
+  var thumbs = {}, full = {}, loading = {};
+  var cur = 0;
+
+  function call(body, timeout) {
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, timeout || 45000);
+    body.t = token;
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctrl.signal })
+      .then(function (r) { return r.json(); })
+      .finally(function () { clearTimeout(t); });
+  }
+  function message(title, text, keepName) {
+    if (!keepName) $('title').textContent = 'Your project photos';
+    $('msg').hidden = false; $('msg').innerHTML = '<b>' + esc(title) + '</b>' + esc(text || '');
+  }
+
+  function load() {
+    if (!token) return message('This link is not complete.', 'Please open the full link Attic Safe sent you.');
+    call({ action: 'customer' }).then(function (r) {
+      if (!r.ok) return message('This link is no longer active.', 'Please contact Attic Safe for a new link: (512) 766-9089.');
+      $('title').textContent = r.customer;
+      $('addr').textContent = r.address || '';
+      document.title = 'Project photos for ' + r.customer + ' · Attic Safe';
+      if (!r.photos.length) return message('Your photos are on the way.', 'Check this link again soon.', true);
+      var html = '', tabs = '';
+      STAGES.forEach(function (s) {
+        var ps = r.photos.filter(function (p) { return (p.stage || '') === s[0]; });
+        ps.sort(function (a, b) { return a.date.localeCompare(b.date); });
+        if (!ps.length) return;
+        var id = 'sec-' + (s[0] || 'more');
+        tabs += '<a href="#" data-go="' + order.length + '">' + s[1] + ' (' + ps.length + ')</a>';
+        html += '<section id="' + id + '"><h2>' + s[1] + ' <span class="n">' + ps.length + '</span></h2>' + (s[2] ? '<p class="sub">' + s[2] + '</p>' : '') +
+          '<div class="grid">' + ps.map(function (p) {
+            order.push({ id: p.id, stage: s[0], label: s[1] });
+            return '<button class="ph" data-i="' + (order.length - 1) + '" aria-label="Open ' + s[1] + ' photo"><img data-id="' + esc(p.id) + '" alt="' + s[1] + ' photo"></button>';
+          }).join('') + '</div></section>';
+      });
+      $('sections').innerHTML = html;
+      $('tabs').innerHTML = tabs; $('tabs').hidden = false;
+      $('view-all').textContent = '▶ View all ' + order.length + ' photo' + (order.length > 1 ? 's' : '');
+      $('view-all').hidden = false;
+      buildViewer();
+      loadThumbs(order.map(function (o) { return o.id; }));
+    }).catch(function () { message('Could not load your photos.', 'Please check your connection and refresh the page.'); });
+  }
+
+  function setImgs(id, src) {
+    document.querySelectorAll('img[data-id="' + id + '"]').forEach(function (img) {
+      if (img.dataset.full === '1') return;
+      img.onload = function () { img.classList.add('ok'); };
+      img.src = src;
+    });
+  }
+  function loadThumbs(ids) {
+    var batches = [];
+    for (var i = 0; i < ids.length; i += 8) batches.push(ids.slice(i, i + 8));
+    var next = function () {
+      var b = batches.shift(); if (!b) return;
+      call({ action: 'customerThumbs', ids: b }).then(function (r) {
+        Object.keys((r && r.thumbs) || {}).forEach(function (id) {
+          if (!r.thumbs[id]) return;
+          thumbs[id] = r.thumbs[id];
+          setImgs(id, r.thumbs[id]);
+        });
+      }).catch(function () {}).then(next);
+    };
+    next(); next();
+  }
+  function loadFull(i) {
+    var o = order[i]; if (!o || full[o.id] || loading[o.id]) return;
+    loading[o.id] = true;
+    call({ action: 'customerImage', id: o.id }, 60000).then(function (r) {
+      if (!r.ok) return;
+      full[o.id] = r.image;
+      var img = $('track').querySelector('img[data-slide="' + i + '"]');
+      if (img) { img.dataset.full = '1'; img.src = r.image; }
+    }).catch(function () {}).then(function () { loading[o.id] = false; });
+  }
+
+  /* ---------- swipe viewer ---------- */
+  function buildViewer() {
+    $('track').innerHTML = order.map(function (o, i) {
+      return '<div class="slide"><img data-slide="' + i + '" data-id="' + esc(o.id) + '" alt="' + o.label + ' photo ' + (i + 1) + '"></div>';
+    }).join('');
+    var stagesUsed = STAGES.filter(function (s) { return order.some(function (o) { return o.stage === s[0]; }); });
+    $('v-chips').innerHTML = stagesUsed.map(function (s) {
+      var first = order.findIndex(function (o) { return o.stage === s[0]; });
+      return '<button data-go="' + first + '" data-s="' + s[0] + '">' + s[1] + '</button>';
+    }).join('');
+  }
+  function width() { return $('track').clientWidth || window.innerWidth; }
+  function goTo(i, smooth) {
+    i = Math.max(0, Math.min(order.length - 1, i));
+    $('track').scrollTo({ left: i * width(), behavior: smooth ? 'smooth' : 'auto' });
+    if (!smooth) show(i);
+  }
+  function show(i) {
+    cur = i;
+    var o = order[i];
+    $('v-stage').textContent = o.label; $('v-stage').className = 'vstage ' + o.stage;
+    $('v-count').textContent = (i + 1) + ' of ' + order.length;
+    $('v-prev').disabled = i === 0; $('v-next').disabled = i === order.length - 1;
+    document.querySelectorAll('#v-chips button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === o.stage); });
+    loadFull(i); loadFull(i + 1); loadFull(i - 1);
+  }
+  var viewerOpen = false;
+  function openViewer(i) {
+    if (!order.length) return;
+    $('viewer').hidden = false; viewerOpen = true;
+    document.documentElement.style.overflow = 'hidden';
+    if (!history.state || !history.state.viewer) history.pushState({ viewer: true }, '', location.href);
+    requestAnimationFrame(function () { goTo(i, false); });
+    var hint = $('v-hint');
+    if (order.length > 1) { hint.hidden = false; hint.style.opacity = '1'; setTimeout(function () { hint.style.opacity = '0'; }, 2200); setTimeout(function () { hint.hidden = true; }, 2900); }
+    else hint.hidden = true;
+  }
+  function closeViewer(fromHistory) {
+    if (!viewerOpen) return;
+    viewerOpen = false;
+    $('viewer').hidden = true;
+    document.documentElement.style.overflow = '';
+    if (!fromHistory && history.state && history.state.viewer) history.back();
+  }
+  // phone "back" closes the viewer instead of leaving the page
+  window.addEventListener('popstate', function () { closeViewer(true); });
+
+  var scrollTimer;
+  $('track').addEventListener('scroll', function () {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(function () {
+      var i = Math.round($('track').scrollLeft / width());
+      if (i !== cur) show(i);
+    }, 60);
+  }, { passive: true });
+  window.addEventListener('resize', function () { if (viewerOpen) goTo(cur, false); });
+
+  $('sections').addEventListener('click', function (e) { var b = e.target.closest('.ph'); if (b) openViewer(Number(b.dataset.i)); });
+  $('tabs').addEventListener('click', function (e) { var a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); openViewer(Number(a.dataset.go)); } });
+  $('view-all').addEventListener('click', function () { openViewer(0); });
+  $('v-close').addEventListener('click', function () { closeViewer(false); });
+  $('v-prev').addEventListener('click', function () { goTo(cur - 1, true); });
+  $('v-next').addEventListener('click', function () { goTo(cur + 1, true); });
+  $('v-chips').addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) goTo(Number(b.dataset.go), true); });
+  document.addEventListener('keydown', function (e) {
+    if (!viewerOpen) return;
+    if (e.key === 'Escape') closeViewer(false);
+    if (e.key === 'ArrowLeft') goTo(cur - 1, true);
+    if (e.key === 'ArrowRight') goTo(cur + 1, true);
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
