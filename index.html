@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>AtticSafe Photos</title>
+  <meta name="theme-color" content="#003e60">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AtticSafe">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="screen-login" class="screen">
+  <div class="login-wrap">
+    <img src="icons/icon-192.png" alt="" class="login-logo">
+    <h1>AtticSafe Photos</h1>
+    <p class="muted">Enter your PIN</p>
+    <div class="pin-dots" id="pin-dots"></div>
+    <p class="error" id="login-error" role="alert"></p>
+    <div class="keypad" id="keypad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="clear" class="key-small">Clear</button><button data-k="0">0</button><button data-k="ok" class="key-ok">Enter</button>
+    </div>
+  </div>
+</section>
+
+<!-- JOBS -->
+<section id="screen-jobs" class="screen" hidden>
+  <header class="topbar">
+    <div class="topbar-title">
+      <span class="brand">AtticSafe</span>
+      <small id="who"></small>
+    </div>
+    <button class="pill" id="btn-queue" hidden></button>
+    <button class="icon-btn" id="btn-menu" aria-label="Menu">☰</button>
+  </header>
+  <div class="menu" id="menu" hidden>
+    <button id="menu-gallery" hidden>All photos</button>
+    <button id="menu-uploads">Upload status</button>
+    <button id="menu-install">Add to home screen</button>
+    <button id="menu-logout" class="danger">Log out</button>
+  </div>
+  <main class="content">
+    <button class="btn btn-primary btn-block" id="btn-new-job">+ New job</button>
+    <input type="search" id="job-search" class="input" placeholder="Search customer or address" autocomplete="off">
+    <p class="muted small" id="jobs-status"></p>
+    <ul class="job-list" id="job-list"></ul>
+  </main>
+</section>
+
+<!-- NEW JOB -->
+<section id="screen-newjob" class="screen" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Back">‹</button>
+    <div class="topbar-title"><span class="brand">New job</span></div>
+  </header>
+  <main class="content">
+    <form id="newjob-form" autocomplete="off">
+      <label>Customer name
+        <input class="input" id="nj-customer" required maxlength="80" placeholder="e.g. John Smith">
+      </label>
+      <label>Address
+        <input class="input" id="nj-address" required maxlength="120" placeholder="e.g. 123 Main St, Dallas">
+      </label>
+      <p class="error" id="nj-error" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit">Create job</button>
+    </form>
+  </main>
+</section>
+
+<!-- JOB -->
+<section id="screen-job" class="screen" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Back">‹</button>
+    <div class="topbar-title">
+      <span class="brand" id="job-customer"></span>
+      <small id="job-address"></small>
+    </div>
+  </header>
+  <main class="content">
+    <button class="btn btn-primary btn-xl btn-block" id="btn-camera">📷 Take photos</button>
+    <button class="btn btn-secondary btn-block" id="btn-gallery">🖼 Upload from gallery</button>
+    <input type="file" id="file-input" accept="image/*" multiple hidden>
+    <h2 class="section-title">Photos from this phone</h2>
+    <p class="muted small" id="job-empty">No photos yet.</p>
+    <div class="thumb-grid" id="job-photos"></div>
+  </main>
+</section>
+
+<!-- GALLERY PICK (note) -->
+<section id="screen-pick" class="screen" hidden>
+  <header class="topbar">
+    <button class="icon-btn" id="pick-cancel" aria-label="Cancel">‹</button>
+    <div class="topbar-title"><span class="brand" id="pick-title">Upload photos</span></div>
+  </header>
+  <main class="content">
+    <div class="thumb-grid" id="pick-previews"></div>
+    <label>Note (optional)
+      <textarea class="input" id="pick-note" maxlength="300" rows="3" placeholder="e.g. Before insulation, north side"></textarea>
+    </label>
+    <button class="btn btn-primary btn-block" id="pick-upload">Upload</button>
+  </main>
+</section>
+
+<!-- CAMERA -->
+<section id="screen-camera" class="screen camera" hidden>
+  <video id="cam-video" playsinline muted autoplay></video>
+  <div class="cam-flash" id="cam-flash"></div>
+  <div class="cam-top">
+    <button class="cam-btn" id="cam-done">Done</button>
+    <span class="cam-job" id="cam-job"></span>
+    <button class="cam-btn" id="cam-torch" hidden aria-pressed="false">⚡ Off</button>
+  </div>
+  <p class="cam-msg" id="cam-msg" hidden></p>
+  <div class="cam-bottom">
+    <button class="cam-last" id="cam-last" aria-label="Photos taken">
+      <img id="cam-last-img" alt="" hidden>
+      <span class="cam-count" id="cam-count" hidden>0</span>
+    </button>
+    <button class="shutter" id="cam-shutter" aria-label="Take photo"></button>
+    <button class="cam-round" id="cam-switch" aria-label="Switch camera" hidden>⟲</button>
+  </div>
+</section>
+
+<!-- UPLOADS -->
+<section id="screen-uploads" class="screen" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Back">‹</button>
+    <div class="topbar-title"><span class="brand">Upload status</span></div>
+  </header>
+  <main class="content">
+    <div class="summary" id="up-summary"></div>
+    <button class="btn btn-secondary btn-block" id="btn-retry">Retry now</button>
+    <ul class="up-list" id="up-list"></ul>
+  </main>
+</section>
+
+<!-- ALL PHOTOS -->
+<section id="screen-gallery" class="screen" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Back">‹</button>
+    <div class="topbar-title"><span class="brand">All photos</span></div>
+    <button class="icon-btn" id="gal-refresh" aria-label="Refresh">↻</button>
+  </header>
+  <main class="content">
+    <input type="search" id="gal-search" class="input" placeholder="Search jobs" autocomplete="off">
+    <p class="muted small" id="gal-status"></p>
+    <div id="gal-jobs"></div>
+  </main>
+</section>
+
+<!-- PHOTO VIEWER -->
+<div class="viewer" id="viewer" hidden>
+  <button class="viewer-close" id="viewer-close" aria-label="Close">✕</button>
+  <img id="viewer-img" alt="">
+  <div class="viewer-info" id="viewer-info"></div>
+</div>
+
+<!-- INSTALL HELP -->
+<div class="sheet-bg" id="install-sheet" hidden>
+  <div class="sheet">
+    <h2>Add to home screen</h2>
+    <p><b>iPhone (Safari):</b> tap the Share button <span class="kbd">⬆︎</span>, then <b>Add to Home Screen</b>.</p>
+    <p><b>Android (Chrome):</b> tap the menu <span class="kbd">⋮</span>, then <b>Add to Home screen</b> or <b>Install app</b>.</p>
+    <button class="btn btn-primary btn-block" id="install-close">Got it</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
