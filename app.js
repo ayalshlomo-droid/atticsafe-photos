@@ -12,6 +12,8 @@
     }
     return (Date.now().toString(16) + Math.random().toString(16).slice(2)).slice(0, 24);
   };
+  const STAGE_LABEL = { before: 'Before', during: 'During', after: 'After' };
+  const NEXT_STAGE = { '': 'before', before: 'during', during: 'after', after: 'before' };
   const fmtTime = (ms) => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
   /* ---------------- local storage ---------------- */
@@ -90,7 +92,7 @@
   }
 
   /* ---------------- navigation ---------------- */
-  const SCREENS = ['login', 'jobs', 'newjob', 'job', 'pick', 'camera', 'uploads', 'gallery'];
+  const SCREENS = ['login', 'jobs', 'newjob', 'job', 'pick', 'camera', 'uploads', 'gallery', 'share'];
   let stack = [];
   function render(name) {
     SCREENS.forEach((s) => { $('screen-' + s).hidden = s !== name; });
@@ -258,6 +260,15 @@
     } finally { btn.disabled = false; }
   });
 
+  /* ---------------- Before / During / After ---------------- */
+  function getStage(jobId) { return LS.get('stage_' + jobId, 'before'); }
+  function drawStageBar(id, s) { document.querySelectorAll('#' + id + ' button').forEach((b) => b.classList.toggle('on', b.dataset.s === s)); }
+  ['cam-stage', 'pick-stage'].forEach((id) => $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-s]'); if (!b || !currentJob) return;
+    LS.set('stage_' + currentJob.id, b.dataset.s);
+    drawStageBar(id, b.dataset.s);
+  }));
+
   /* ---------------- photo helpers ---------------- */
   function canvasToBlob(canvas, type, q) {
     return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save photo'))), type, q));
@@ -282,7 +293,7 @@
   async function addPhoto(o) {
     const rec = {
       id: newId(), jobId: currentJob.id, jobName: currentJob.name, takenAt: o.takenAt, createdAt: Date.now(),
-      note: o.note || '', mime: o.mime || 'image/jpeg', blob: o.blob, thumb: o.thumb,
+      note: o.note || '', stage: o.stage || '', mime: o.mime || 'image/jpeg', blob: o.blob, thumb: o.thumb,
       pin: session.pin, worker: session.name, status: 'pending', attempts: 0, nextTry: 0, error: '',
     };
     await DB.put('photos', rec);
@@ -305,10 +316,11 @@
   }
   async function renderJobPhotos() {
     if (!currentJob) return;
+    $('btn-share').hidden = !(session && session.admin);
     const photos = (await DB.all('photos')).filter((p) => p.jobId === currentJob.id).sort((a, b) => b.createdAt - a.createdAt);
     $('job-empty').hidden = photos.length > 0;
     $('job-photos').innerHTML = photos.map((p) =>
-      '<div class="thumb"><img src="' + thumbUrl(p) + '" alt=""><span class="st ' + p.status + '">' + statusLabel(p) + '</span></div>').join('');
+      '<div class="thumb"><img src="' + thumbUrl(p) + '" alt="">' + (p.stage ? '<span class="stg">' + STAGE_LABEL[p.stage] + '</span>' : '') + '<span class="st ' + p.status + '">' + statusLabel(p) + '</span></div>').join('');
   }
 
   /* ---------------- gallery upload ---------------- */
@@ -320,6 +332,7 @@
     $('pick-title').textContent = 'Upload ' + picked.length + ' photo' + (picked.length > 1 ? 's' : '');
     $('pick-previews').innerHTML = picked.slice(0, 30).map((f) => '<div class="thumb"><img src="' + URL.createObjectURL(f) + '" alt=""></div>').join('');
     $('pick-note').value = '';
+    drawStageBar('pick-stage', getStage(currentJob.id));
     $('pick-upload').disabled = false; $('pick-upload').textContent = 'Upload';
     go('pick');
   });
@@ -336,6 +349,7 @@
   $('pick-upload').addEventListener('click', async () => {
     const btn = $('pick-upload'); btn.disabled = true;
     const note = $('pick-note').value.trim();
+    const stage = getStage(currentJob.id);
     let added = 0, failed = 0;
     for (let i = 0; i < picked.length; i++) {
       btn.textContent = 'Preparing ' + (i + 1) + ' of ' + picked.length + '…';
@@ -345,12 +359,12 @@
         const { img, url } = await loadImage(f);
         const { blob, thumb } = await makePhoto(img, img.naturalWidth, img.naturalHeight);
         URL.revokeObjectURL(url);
-        await addPhoto({ blob, thumb, takenAt, note, mime: 'image/jpeg' });
+        await addPhoto({ blob, thumb, takenAt, note, stage, mime: 'image/jpeg' });
         added++;
       } catch (e) {
         // Browser cannot open this format (e.g. HEIC on some Android phones): send the original if it isn't huge.
         if (f.size <= 12 * 1024 * 1024) {
-          await addPhoto({ blob: f, thumb: null, takenAt, note, mime: f.type || 'image/jpeg' });
+          await addPhoto({ blob: f, thumb: null, takenAt, note, stage, mime: f.type || 'image/jpeg' });
           added++;
         } else failed++;
       }
@@ -369,6 +383,7 @@
   $('btn-camera').addEventListener('click', () => {
     cam.count = 0; updateCamCounter(null);
     $('cam-job').textContent = currentJob ? currentJob.customer : '';
+    drawStageBar('cam-stage', getStage(currentJob.id));
     go('camera');
     startStream();
   });
@@ -457,13 +472,14 @@
     if (!cam.track || !video.videoWidth) return;
     const w = video.videoWidth, h = video.videoHeight;
     const takenAt = Date.now();
+    const stage = getStage(currentJob.id);
     const fl = $('cam-flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60);
     if (navigator.vibrate) navigator.vibrate(25);
     try {
       const { blob, thumb } = await makePhoto(video, w, h);
       cam.count++;
       updateCamCounter(thumb);
-      await addPhoto({ blob, thumb, takenAt, mime: 'image/jpeg' });
+      await addPhoto({ blob, thumb, takenAt, stage, mime: 'image/jpeg' });
     } catch (e) { toast('Could not take photo: ' + e.message); }
   });
 
@@ -501,6 +517,7 @@
     const all = await DB.all('photos');
     for (const x of all) if (x.jobId === lj.id) { x.jobId = serverId; await DB.put('photos', x); }
     await DB.del('jobs', lj.id);
+    LS.set('stage_' + serverId, getStage(lj.id));
     const j = { id: serverId, name: r.job.name, customer: r.job.customer, address: r.job.address, url: r.job.url };
     LS.set('jobs', [j].concat(jobsCache().filter((x) => x.id !== serverId)));
     if (currentJob && currentJob.id === lj.id) currentJob = j;
@@ -515,7 +532,7 @@
       p = await DB.get('photos', p.id) || p; // job id may have been updated
       const data = await blobToBase64(p.blob);
       const r = await api('upload', {
-        jobId, clientId: p.id, takenAt: p.takenAt, mime: p.mime, note: p.note, data,
+        jobId, clientId: p.id, takenAt: p.takenAt, mime: p.mime, note: p.note, stage: p.stage || '', data,
       }, { pin: p.pin, timeout: 120000 });
       p.status = 'done'; p.blob = null; p.fileName = r.fileName; p.uploadedAt = Date.now(); p.error = '';
       await DB.put('photos', p);
@@ -647,7 +664,7 @@
     }, { rootMargin: '300px' });
     $('gal-jobs').innerHTML = galJobs.filter((j) => !q || j.name.toLowerCase().includes(q)).map((j) =>
       '<section class="gal-job" data-id="' + esc(j.id) + '"><h3>' + esc(j.customer) + '</h3><p class="addr">' + esc(j.address) +
-      '</p><div class="meta"><span class="count">Loading photos…</span><a href="' + esc(j.url) + '" target="_blank" rel="noopener">Open in Drive ↗</a></div><div class="days"></div></section>').join('');
+      '</p><div class="meta"><span class="count">Loading photos…</span><span class="links">' + (session.admin ? '<a href="#" data-share="' + esc(j.id) + '">Customer link</a>' : '') + '<a href="' + esc(j.url) + '" target="_blank" rel="noopener">Drive ↗</a></span></div><div class="days"></div></section>').join('');
     $('gal-jobs').querySelectorAll('.gal-job').forEach((el) => galObserver.observe(el));
   }
   $('gal-search').addEventListener('input', drawGallery);
@@ -687,6 +704,8 @@
   }
 
   $('gal-jobs').addEventListener('click', async (e) => {
+    const sl = e.target.closest('[data-share]');
+    if (sl) { e.preventDefault(); const j = galJobs.find((x) => x.id === sl.dataset.share); if (j) openShare(j); return; }
     const b = e.target.closest('.thumb[data-pid]'); if (!b) return;
     const p = JSON.parse(b.dataset.info);
     $('viewer-img').src = thumbCache.get(p.id) || '';
@@ -696,6 +715,110 @@
     try { const r = await api('image', { id: p.id }, { timeout: 60000 }); if (!$('viewer').hidden) $('viewer-img').src = r.image; } catch (err) { /* keep thumbnail */ }
   });
   $('viewer-close').addEventListener('click', () => { $('viewer').hidden = true; $('viewer-img').src = ''; });
+
+  /* ---------------- customer link (owners) ---------------- */
+  let shareJob = null, sharePhotos = [], shareToken = '';
+  const customerUrl = (t) => new URL('customer.html?t=' + t, location.href).href;
+
+  $('btn-share').addEventListener('click', () => {
+    if (!currentJob || String(currentJob.id).startsWith('local-')) { toast('This job is not in Drive yet. Try again when it has uploaded.'); return; }
+    openShare(currentJob);
+  });
+
+  async function openShare(j) {
+    shareJob = j; sharePhotos = []; shareToken = '';
+    $('share-job').textContent = j.customer + (j.address ? ' · ' + j.address : '');
+    $('share-photos').innerHTML = ''; $('share-count').textContent = '';
+    $('share-on').hidden = true; $('share-create').hidden = true;
+    $('share-status').hidden = false; $('share-status').textContent = 'Loading…';
+    go('share');
+    try {
+      const r = await api('jobPhotos', { jobId: j.id }, { timeout: 45000 });
+      if (shareJob !== j) return;
+      sharePhotos = r.job.photos; shareToken = r.job.shareToken || '';
+      drawShareLink(); drawSharePhotos();
+    } catch (e) {
+      if (e.code === 'bad_pin') return forceLogout();
+      $('share-status').textContent = e.code === 'network' ? 'No signal. Try again when you have signal.' : e.message;
+    }
+  }
+  function drawShareLink() {
+    $('share-status').hidden = !!shareToken;
+    $('share-status').textContent = shareToken ? '' : 'No customer link yet. Create one, then pick the photos the customer can see.';
+    $('share-on').hidden = !shareToken; $('share-create').hidden = !!shareToken;
+    if (shareToken) { const u = customerUrl(shareToken); $('share-url').value = u; $('share-preview').href = u; }
+  }
+  function drawShareCount() {
+    const n = sharePhotos.filter((p) => p.shown).length;
+    $('share-count').textContent = sharePhotos.length ? n + ' of ' + sharePhotos.length + ' photos visible to the customer' : 'No photos in this job yet.';
+  }
+  function drawSharePhotos() {
+    drawShareCount();
+    const groups = [['before', 'Before'], ['during', 'During'], ['after', 'After'], ['', 'No stage']];
+    $('share-photos').innerHTML = groups.map(([k, label]) => {
+      const ps = sharePhotos.filter((p) => (p.stage || '') === k);
+      if (!ps.length) return '';
+      return '<div class="gal-day">' + label + ' · ' + ps.length + '</div><div class="thumb-grid">' + ps.map((p) =>
+        '<div class="sh-tile' + (p.shown ? ' shown' : '') + '" data-pid="' + esc(p.id) + '" role="button" aria-pressed="' + p.shown + '"><img alt="" data-tid="' + esc(p.id) + '">' +
+        '<span class="eye">' + (p.shown ? '✓ Visible' : 'Hidden') + '</span><button class="stage-chip">' + (STAGE_LABEL[p.stage] || 'Set stage') + ' ▾</button></div>').join('') + '</div>';
+    }).join('');
+    queueThumbs(sharePhotos.map((p) => p.id));
+  }
+  $('share-photos').addEventListener('click', async (e) => {
+    const tile = e.target.closest('.sh-tile'); if (!tile || tile.classList.contains('busy')) return;
+    const p = sharePhotos.find((x) => x.id === tile.dataset.pid); if (!p) return;
+    const isStage = !!e.target.closest('.stage-chip');
+    const change = isStage ? { stage: NEXT_STAGE[p.stage || ''] } : { shown: !p.shown };
+    const old = { stage: p.stage, shown: p.shown };
+    Object.assign(p, change);
+    if (isStage) drawSharePhotos();
+    else {
+      tile.classList.toggle('shown', p.shown); tile.setAttribute('aria-pressed', p.shown);
+      tile.querySelector('.eye').textContent = p.shown ? '✓ Visible' : 'Hidden';
+      drawShareCount();
+    }
+    const el = () => $('share-photos').querySelector('.sh-tile[data-pid="' + p.id + '"]');
+    if (el()) el().classList.add('busy');
+    try {
+      const r = await api('setPhoto', Object.assign({ id: p.id }, change), { timeout: 30000 });
+      Object.assign(p, { stage: r.photo.stage, shown: r.photo.shown });
+    } catch (err) {
+      Object.assign(p, old);
+      toast(err.code === 'network' ? 'No signal — change not saved' : 'Could not save: ' + err.message);
+      drawSharePhotos();
+    } finally { if (el()) el().classList.remove('busy'); }
+  });
+  $('share-create').addEventListener('click', async () => {
+    $('share-create').disabled = true;
+    try {
+      const r = await api('share', { jobId: shareJob.id });
+      shareToken = r.token; drawShareLink();
+      toast(sharePhotos.some((p) => p.shown) ? 'Link created' : 'Link created. Now tap the photos the customer should see.', 4000);
+    } catch (e) { toast(e.code === 'network' ? 'No signal. Try again.' : e.message); }
+    finally { $('share-create').disabled = false; }
+  });
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+      const i = $('share-url'); i.focus(); i.select();
+      try { return document.execCommand('copy'); } catch (e2) { return false; }
+    }
+  }
+  $('share-copy').addEventListener('click', async () => { toast((await copyText(customerUrl(shareToken))) ? 'Link copied' : 'Press and hold the link to copy it'); });
+  $('share-send').addEventListener('click', async () => {
+    if (!sharePhotos.some((p) => p.shown) && !confirm('No photos are visible to the customer yet. Send the link anyway?')) return;
+    const url = customerUrl(shareToken);
+    const text = 'Hi ' + shareJob.customer + ', here are the photos of your job from AtticSafe:';
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Your AtticSafe job photos', text, url }); } catch (e) { /* cancelled */ }
+    } else {
+      location.href = 'sms:?&body=' + encodeURIComponent(text + ' ' + url);
+    }
+  });
+  $('share-off').addEventListener('click', async () => {
+    if (!confirm('Turn off this link? The customer will not be able to open it anymore. (You can make a new link later.)')) return;
+    try { await api('unshare', { jobId: shareJob.id }); shareToken = ''; drawShareLink(); toast('Link turned off'); }
+    catch (e) { toast(e.code === 'network' ? 'No signal. Try again.' : e.message); }
+  });
 
   /* ---------------- start ---------------- */
   function startApp() { setRoot('jobs'); updateQueueUI(); kickQueue(); }

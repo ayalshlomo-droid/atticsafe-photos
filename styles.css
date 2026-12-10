@@ -180,3 +180,30 @@ form { display: flex; flex-direction: column; gap: 14px; }
   background: var(--navy-dark); color: #fff; padding: 14px 16px; border-radius: 12px; text-align: center;
   box-shadow: 0 6px 24px rgba(0,0,0,.3);
 }
+
+/* ---- v1.1: stages + customer link ---- */
+.field-label { margin: 0; font-weight: 600; color: var(--navy); font-size: 15px; }
+.stage-bar { display: flex; background: #e3eaef; border-radius: 12px; padding: 4px; gap: 4px; }
+.stage-bar button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 10px 4px; font-weight: 600; color: var(--navy); font-size: 16px; }
+.stage-bar button.on { background: var(--navy); color: #fff; }
+.cam-stage { position: absolute; left: 0; right: 0; bottom: calc(132px + var(--safe-bottom)); display: flex; justify-content: center; padding: 0 24px; }
+.cam-stage .stage-bar { background: rgba(0,0,0,.5); width: 100%; max-width: 360px; }
+.cam-stage .stage-bar button { color: #fff; }
+.cam-stage .stage-bar button.on { background: var(--green); }
+.thumb .stg { position: absolute; left: 4px; top: 4px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(0,62,96,.85); border-radius: 6px; padding: 2px 6px; }
+.btn-navy { background: var(--navy); color: #fff; }
+.btn-danger-outline { background: #fff; color: var(--red); border: 2px solid var(--red); }
+.btn-row { display: flex; gap: 8px; margin-top: 8px; }
+.btn-row .btn { flex: 1; text-align: center; text-decoration: none; }
+.share-box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.share-url { font-size: 14px; color: var(--muted); margin: 0; }
+.help { font-size: 14px; color: var(--muted); margin: 0; }
+.sh-tile { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #dfe7ec; border: 3px solid transparent; padding: 0; }
+.sh-tile img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .45; filter: grayscale(.6); }
+.sh-tile.shown { border-color: var(--green); }
+.sh-tile.shown img { opacity: 1; filter: none; }
+.sh-tile .eye { position: absolute; right: 4px; top: 4px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 6px; }
+.sh-tile.shown .eye { background: var(--green); }
+.sh-tile .stage-chip { position: absolute; left: 0; right: 0; bottom: 0; border: 0; background: rgba(0,62,96,.88); color: #fff; font-size: 12px; font-weight: 700; padding: 7px 2px; }
+.sh-tile.busy { opacity: .6; }
+.gal-job .meta .links { display: flex; gap: 12px; }

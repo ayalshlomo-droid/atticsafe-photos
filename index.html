@@ -89,6 +89,7 @@
   <main class="content">
     <button class="btn btn-primary btn-xl btn-block" id="btn-camera">📷 Take photos</button>
     <button class="btn btn-secondary btn-block" id="btn-gallery">🖼 Upload from gallery</button>
+    <button class="btn btn-navy btn-block" id="btn-share" hidden>👁 Customer link</button>
     <input type="file" id="file-input" accept="image/*" multiple hidden>
     <h2 class="section-title">Photos from this phone</h2>
     <p class="muted small" id="job-empty">No photos yet.</p>
@@ -104,6 +105,10 @@
   </header>
   <main class="content">
     <div class="thumb-grid" id="pick-previews"></div>
+    <p class="field-label">Stage</p>
+    <div class="stage-bar" id="pick-stage" role="radiogroup" aria-label="Job stage">
+      <button data-s="before">Before</button><button data-s="during">During</button><button data-s="after">After</button>
+    </div>
     <label>Note (optional)
       <textarea class="input" id="pick-note" maxlength="300" rows="3" placeholder="e.g. Before insulation, north side"></textarea>
     </label>
@@ -121,6 +126,11 @@
     <button class="cam-btn" id="cam-torch" hidden aria-pressed="false">⚡ Off</button>
   </div>
   <p class="cam-msg" id="cam-msg" hidden></p>
+  <div class="cam-stage">
+    <div class="stage-bar" id="cam-stage" role="radiogroup" aria-label="Job stage">
+      <button data-s="before">Before</button><button data-s="during">During</button><button data-s="after">After</button>
+    </div>
+  </div>
   <div class="cam-bottom">
     <button class="cam-last" id="cam-last" aria-label="Photos taken">
       <img id="cam-last-img" alt="" hidden>
@@ -141,6 +151,37 @@
     <div class="summary" id="up-summary"></div>
     <button class="btn btn-secondary btn-block" id="btn-retry">Retry now</button>
     <ul class="up-list" id="up-list"></ul>
+  </main>
+</section>
+
+<!-- CUSTOMER LINK (owners) -->
+<section id="screen-share" class="screen" hidden>
+  <header class="topbar">
+    <button class="icon-btn" data-back aria-label="Back">‹</button>
+    <div class="topbar-title">
+      <span class="brand">Customer link</span>
+      <small id="share-job"></small>
+    </div>
+  </header>
+  <main class="content">
+    <div class="share-box" id="share-box">
+      <p class="muted small" id="share-status">Loading…</p>
+      <div id="share-on" hidden>
+        <input class="input share-url" id="share-url" readonly>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="share-send">Send to customer</button>
+          <button class="btn btn-secondary" id="share-copy">Copy</button>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn-secondary" id="share-preview" target="_blank" rel="noopener">Preview</a>
+          <button class="btn btn-danger-outline" id="share-off">Turn off link</button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" id="share-create" hidden>Create customer link</button>
+    </div>
+    <p class="help">Tap a photo to <b>show</b> or <b>hide</b> it for the customer. Tap its label to change Before / During / After. New photos stay hidden until you show them.</p>
+    <p class="muted small" id="share-count"></p>
+    <div id="share-photos"></div>
   </main>
 </section>
 

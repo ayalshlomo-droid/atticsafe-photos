@@ -1,8 +1,8 @@
 // AtticSafe Photos — lets the app open even with no signal.
 // Uploads are NOT handled here (they go straight to Google from the app).
-const CACHE = 'atticsafe-v1.0.0';
+const CACHE = 'atticsafe-v1.1.0';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'customer.html'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
