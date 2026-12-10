@@ -207,3 +207,15 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .sh-tile .stage-chip { position: absolute; left: 0; right: 0; bottom: 0; border: 0; background: rgba(0,62,96,.88); color: #fff; font-size: 12px; font-weight: 700; padding: 7px 2px; }
 .sh-tile.busy { opacity: .6; }
 .gal-job .meta .links { display: flex; gap: 12px; }
+
+/* ---- v1.2: upload bar ---- */
+.upbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: var(--navy); color: #fff; font-size: 15px; line-height: 1.35;
+  padding: 12px 16px calc(12px + var(--safe-bottom)); box-shadow: 0 -4px 18px rgba(0,0,0,.18);
+  border-top: 4px solid var(--amber);
+}
+.upbar.offline { border-top-color: var(--red); }
+.upbar.done { border-top-color: var(--green); background: #1f4d2b; }
+body:has(.upbar:not([hidden])) .content { padding-bottom: calc(90px + var(--safe-bottom)); }
+.toast { bottom: calc(86px + var(--safe-bottom)); }

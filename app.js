@@ -99,6 +99,7 @@
     $('menu').hidden = true;
     window.scrollTo(0, 0);
     if (name !== 'camera') stopStream();
+    if (typeof drawUpBar === 'function' && ['login', 'camera'].includes(name)) $('upbar').hidden = true; else updateQueueUI();
     const hooks = { jobs: renderJobs, job: renderJobPhotos, uploads: renderUploads };
     if (hooks[name]) hooks[name]();
   }
@@ -491,6 +492,7 @@
     else {
       if (current() === 'camera' && !cam.stream) startStream();
       kickQueue();
+      updateQueueUI(); // re-asks to keep the screen awake if photos are still uploading
     }
   });
 
@@ -507,12 +509,23 @@
     });
   }
 
-  async function ensureServerJob(p) {
-    if (!String(p.jobId).startsWith('local-')) return p.jobId;
+  // A job made with no signal is created in Drive once, even when 3 photos upload at the same time.
+  const jobSync = new Map();
+  function ensureServerJob(p) {
+    if (!String(p.jobId).startsWith('local-')) return Promise.resolve(p.jobId);
+    const mapped = LS.get('jobmap_' + p.jobId, null);
+    if (mapped) return Promise.resolve(mapped);
+    if (!jobSync.has(p.jobId)) {
+      jobSync.set(p.jobId, createServerJob(p).finally(() => jobSync.delete(p.jobId)));
+    }
+    return jobSync.get(p.jobId);
+  }
+  async function createServerJob(p) {
     const lj = await DB.get('jobs', p.jobId);
     if (!lj) throw Object.assign(new Error('Job missing on this phone'), { code: 'error' });
     const r = await api('createJob', { customer: lj.customer, address: lj.address }, { pin: lj.pin || p.pin, timeout: 30000 });
     const serverId = r.job.id;
+    LS.set('jobmap_' + lj.id, serverId);
     // Move every photo of this job to the real Drive folder id.
     const all = await DB.all('photos');
     for (const x of all) if (x.jobId === lj.id) { x.jobId = serverId; await DB.put('photos', x); }
@@ -529,14 +542,18 @@
     p.status = 'uploading'; await DB.put('photos', p); updateQueueUI();
     try {
       const jobId = await ensureServerJob(p);
-      p = await DB.get('photos', p.id) || p; // job id may have been updated
+      p = (await DB.get('photos', p.id)) || p;
+      p.jobId = jobId; p.status = 'uploading';
+      const retry = !!p.sent; // tells the server to check for a copy that already arrived
+      if (!p.sent) { p.sent = true; await DB.put('photos', p); }
       const data = await blobToBase64(p.blob);
       const r = await api('upload', {
-        jobId, clientId: p.id, takenAt: p.takenAt, mime: p.mime, note: p.note, stage: p.stage || '', data,
+        jobId, clientId: p.id, takenAt: p.takenAt, mime: p.mime, note: p.note, stage: p.stage || '', retry, data,
       }, { pin: p.pin, timeout: 120000 });
       p.status = 'done'; p.blob = null; p.fileName = r.fileName; p.uploadedAt = Date.now(); p.error = '';
       await DB.put('photos', p);
     } catch (e) {
+      p = (await DB.get('photos', p.id)) || p;
       p.attempts = (p.attempts || 0) + 1;
       p.status = 'error';
       p.error = e.message;
@@ -551,26 +568,37 @@
     }
   }
 
+  // Up to 3 photos upload at the same time (Google takes a few seconds per photo).
+  const MAX_PARALLEL = 3;
+  const active = new Set();
+  let pumping = false, pumpAgain = false;
   async function processQueue() {
-    if (busy) return;
-    busy = true;
+    if (pumping) { pumpAgain = true; return; }
+    pumping = true;
     clearTimeout(retryTimer);
     try {
-      for (;;) {
-        if (!apiReady()) break;
+      do {
+        pumpAgain = false;
+        if (!apiReady() || navigator.onLine === false) break;
         const all = await DB.all('photos');
-        const ready = all.filter((p) => p.status !== 'done' && (p.nextTry || 0) <= Date.now()).sort((a, b) => a.createdAt - b.createdAt);
-        if (!ready.length) break;
-        if (navigator.onLine === false) break;
-        await uploadOne(ready[0]);
-        updateQueueUI();
-      }
+        const ready = all.filter((p) => p.status !== 'done' && !active.has(p.id) && (p.nextTry || 0) <= Date.now())
+          .sort((a, b) => a.createdAt - b.createdAt);
+        for (const p of ready) {
+          if (active.size >= MAX_PARALLEL) break;
+          active.add(p.id);
+          uploadOne(p).catch((e) => console.error(e)).finally(() => {
+            active.delete(p.id);
+            updateQueueUI();
+            processQueue();
+          });
+        }
+      } while (pumpAgain);
     } catch (e) {
       console.error(e);
     } finally {
-      busy = false;
+      pumping = false;
       updateQueueUI();
-      scheduleRetry();
+      if (!active.size) scheduleRetry();
     }
   }
   async function scheduleRetry() {
@@ -582,6 +610,19 @@
     retryTimer = setTimeout(processQueue, wait);
   }
   function kickQueue() { setTimeout(processQueue, 50); }
+
+  // Keep the screen awake while photos upload (phones pause web apps when the screen turns off).
+  let wakeLock = null;
+  async function setAwake(on) {
+    try {
+      if (on && !wakeLock && navigator.wakeLock && document.visibilityState === 'visible') {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } else if (!on && wakeLock) {
+        const w = wakeLock; wakeLock = null; await w.release();
+      }
+    } catch (e) { wakeLock = null; /* not supported or not allowed — fine */ }
+  }
 
   window.addEventListener('online', () => { toast('Signal is back — uploading'); resetRetryTimes().then(kickQueue); updateQueueUI(); });
   window.addEventListener('offline', updateQueueUI);
@@ -602,6 +643,7 @@
       queueCounts.waiting = all.filter((p) => p.status !== 'done').length;
       queueCounts.uploading = all.filter((p) => p.status === 'uploading').length;
       queueCounts.done = all.filter((p) => p.status === 'done').length;
+      drawUpBar();
       const pill = $('btn-queue');
       if (queueCounts.waiting) {
         pill.hidden = false; pill.className = 'pill';
@@ -614,6 +656,33 @@
       if (scr === 'uploads') renderUploads();
     }, 120);
   }
+
+  let upBarDoneTimer = null, upBarHadWork = false;
+  function drawUpBar() {
+    const bar = $('upbar');
+    const n = queueCounts.waiting;
+    const hideHere = ['login', 'camera'].includes(current());
+    if (n) {
+      upBarHadWork = true; clearTimeout(upBarDoneTimer);
+      const offline = navigator.onLine === false;
+      bar.className = 'upbar' + (offline ? ' offline' : '');
+      $('upbar-text').innerHTML = offline
+        ? '<b>No signal</b> · ' + n + ' photo' + (n > 1 ? 's' : '') + ' saved on this phone. They upload when signal returns — just open the app.'
+        : '<b>Uploading ' + n + ' photo' + (n > 1 ? 's' : '') + '…</b> Keep the app open.';
+      bar.hidden = hideHere;
+      setAwake(!offline);
+    } else {
+      setAwake(false);
+      if (upBarHadWork) {
+        upBarHadWork = false;
+        bar.className = 'upbar done';
+        $('upbar-text').innerHTML = '<b>✓ All photos uploaded.</b> Safe to close the app.';
+        bar.hidden = hideHere;
+        upBarDoneTimer = setTimeout(() => { bar.hidden = true; }, 5000);
+      } else if (!upBarDoneTimer) bar.hidden = true;
+    }
+  }
+  $('upbar').addEventListener('click', () => { if (current() !== 'uploads') go('uploads'); });
 
   async function renderUploads() {
     const all = (await DB.all('photos')).sort((a, b) => b.createdAt - a.createdAt);
