@@ -219,3 +219,11 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .upbar.done { border-top-color: var(--green); background: #1f4d2b; }
 body:has(.upbar:not([hidden])) .content { padding-bottom: calc(90px + var(--safe-bottom)); }
 .toast { bottom: calc(86px + var(--safe-bottom)); }
+
+/* ---- v1.2.1: stage change is a separate button under each photo ---- */
+.sh-cell { display: flex; flex-direction: column; gap: 4px; }
+.sh-cell .stage-chip { position: static; border: 1.5px solid var(--line); background: #fff; color: var(--navy); border-radius: 8px; font-size: 12px; font-weight: 600; padding: 6px 2px; }
+.stage-choices { display: flex; gap: 8px; margin: 14px 0 10px; }
+.stage-choices .btn { flex: 1; background: #e3eaef; color: var(--navy); }
+.stage-choices .btn.on { background: var(--navy); color: #fff; }
+#stage-sheet { z-index: 90; }

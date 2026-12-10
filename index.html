@@ -179,7 +179,7 @@
       </div>
       <button class="btn btn-primary btn-block" id="share-create" hidden>Create customer link</button>
     </div>
-    <p class="help">Tap a photo to <b>show</b> or <b>hide</b> it for the customer. Tap its label to change Before / During / After. New photos stay hidden until you show them.</p>
+    <p class="help">Tap a photo to <b>show</b> or <b>hide</b> it for the customer. Tap <b>Change stage</b> to move it to Before / During / After. New photos stay hidden until you show them.</p>
     <p class="muted small" id="share-count"></p>
     <div id="share-photos"></div>
   </main>
@@ -213,6 +213,20 @@
     <p><b>iPhone (Safari):</b> tap the Share button <span class="kbd">⬆︎</span>, then <b>Add to Home Screen</b>.</p>
     <p><b>Android (Chrome):</b> tap the menu <span class="kbd">⋮</span>, then <b>Add to Home screen</b> or <b>Install app</b>.</p>
     <button class="btn btn-primary btn-block" id="install-close">Got it</button>
+  </div>
+</div>
+
+<!-- STAGE PICKER (owners) -->
+<div class="sheet-bg" id="stage-sheet" hidden>
+  <div class="sheet">
+    <h2>Change stage</h2>
+    <p class="muted small">Which part of the job is this photo from?</p>
+    <div class="stage-choices" id="stage-choices">
+      <button class="btn" data-s="before">Before</button>
+      <button class="btn" data-s="during">During</button>
+      <button class="btn" data-s="after">After</button>
+    </div>
+    <button class="btn btn-secondary btn-block" id="stage-cancel">Cancel</button>
   </div>
 </div>
 

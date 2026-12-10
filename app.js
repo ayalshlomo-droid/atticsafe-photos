@@ -828,26 +828,22 @@
       const ps = sharePhotos.filter((p) => (p.stage || '') === k);
       if (!ps.length) return '';
       return '<div class="gal-day">' + label + ' · ' + ps.length + '</div><div class="thumb-grid">' + ps.map((p) =>
-        '<div class="sh-tile' + (p.shown ? ' shown' : '') + '" data-pid="' + esc(p.id) + '" role="button" aria-pressed="' + p.shown + '"><img alt="" data-tid="' + esc(p.id) + '">' +
-        '<span class="eye">' + (p.shown ? '✓ Visible' : 'Hidden') + '</span><button class="stage-chip">' + (STAGE_LABEL[p.stage] || 'Set stage') + ' ▾</button></div>').join('') + '</div>';
+        '<div class="sh-cell"><div class="sh-tile' + (p.shown ? ' shown' : '') + '" data-pid="' + esc(p.id) + '" role="button" aria-pressed="' + p.shown + '"><img alt="" data-tid="' + esc(p.id) + '">' +
+        '<span class="eye">' + (p.shown ? '✓ Visible' : 'Hidden') + '</span></div><button class="stage-chip" data-for="' + esc(p.id) + '">✎ Change stage</button></div>').join('') + '</div>';
     }).join('');
     queueThumbs(sharePhotos.map((p) => p.id));
   }
-  $('share-photos').addEventListener('click', async (e) => {
-    const tile = e.target.closest('.sh-tile'); if (!tile || tile.classList.contains('busy')) return;
-    const p = sharePhotos.find((x) => x.id === tile.dataset.pid); if (!p) return;
-    const isStage = !!e.target.closest('.stage-chip');
-    const change = isStage ? { stage: NEXT_STAGE[p.stage || ''] } : { shown: !p.shown };
+  async function savePhotoChange(p, change) {
     const old = { stage: p.stage, shown: p.shown };
     Object.assign(p, change);
-    if (isStage) drawSharePhotos();
+    const tileEl = () => $('share-photos').querySelector('.sh-tile[data-pid="' + p.id + '"]');
+    if ('stage' in change) drawSharePhotos();
     else {
-      tile.classList.toggle('shown', p.shown); tile.setAttribute('aria-pressed', p.shown);
-      tile.querySelector('.eye').textContent = p.shown ? '✓ Visible' : 'Hidden';
+      const t = tileEl();
+      if (t) { t.classList.toggle('shown', p.shown); t.setAttribute('aria-pressed', p.shown); t.querySelector('.eye').textContent = p.shown ? '✓ Visible' : 'Hidden'; }
       drawShareCount();
     }
-    const el = () => $('share-photos').querySelector('.sh-tile[data-pid="' + p.id + '"]');
-    if (el()) el().classList.add('busy');
+    if (tileEl()) tileEl().classList.add('busy');
     try {
       const r = await api('setPhoto', Object.assign({ id: p.id }, change), { timeout: 30000 });
       Object.assign(p, { stage: r.photo.stage, shown: r.photo.shown });
@@ -855,8 +851,35 @@
       Object.assign(p, old);
       toast(err.code === 'network' ? 'No signal — change not saved' : 'Could not save: ' + err.message);
       drawSharePhotos();
-    } finally { if (el()) el().classList.remove('busy'); }
+    } finally { if (tileEl()) tileEl().classList.remove('busy'); }
+  }
+
+  // Tapping a photo only shows/hides it. Changing the stage needs the separate button + a choice,
+  // so a tap near the bottom of a photo can never move it by accident.
+  let stagePhoto = null;
+  $('share-photos').addEventListener('click', (e) => {
+    const chip = e.target.closest('.stage-chip');
+    const tile = chip ? $('share-photos').querySelector('.sh-tile[data-pid="' + chip.dataset.for + '"]') : e.target.closest('.sh-tile');
+    if (!tile || tile.classList.contains('busy')) return;
+    const p = sharePhotos.find((x) => x.id === tile.dataset.pid); if (!p) return;
+    if (chip) {
+      stagePhoto = p;
+      document.querySelectorAll('#stage-choices button').forEach((b) => b.classList.toggle('on', b.dataset.s === (p.stage || '')));
+      $('toast').hidden = true;
+      $('stage-sheet').hidden = false;
+      return;
+    }
+    savePhotoChange(p, { shown: !p.shown });
   });
+  $('stage-choices').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-s]'); if (!b || !stagePhoto) return;
+    const p = stagePhoto; stagePhoto = null;
+    $('stage-sheet').hidden = true;
+    if ((p.stage || '') !== b.dataset.s) savePhotoChange(p, { stage: b.dataset.s });
+  });
+  $('stage-cancel').addEventListener('click', () => { stagePhoto = null; $('stage-sheet').hidden = true; });
+  $('stage-sheet').addEventListener('click', (e) => { if (e.target === $('stage-sheet')) { stagePhoto = null; $('stage-sheet').hidden = true; } });
+
   $('share-create').addEventListener('click', async () => {
     $('share-create').disabled = true;
     try {

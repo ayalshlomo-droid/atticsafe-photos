@@ -1,6 +1,6 @@
 // AtticSafe Photos — lets the app open even with no signal.
 // Uploads are NOT handled here (they go straight to Google from the app).
-const CACHE = 'atticsafe-v1.2.0';
+const CACHE = 'atticsafe-v1.2.1';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'customer.html'];
 
