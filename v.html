@@ -200,7 +200,7 @@
   }
   function loadThumbs(ids) {
     var batches = [];
-    for (var i = 0; i < ids.length; i += 8) batches.push(ids.slice(i, i + 8));
+    for (var i = 0; i < ids.length; i += 6) batches.push(ids.slice(i, i + 6));
     var next = function () {
       var b = batches.shift(); if (!b) return;
       call({ action: 'customerThumbs', ids: b }).then(function (r) {
@@ -211,7 +211,7 @@
         });
       }).catch(function () {}).then(next);
     };
-    next(); next();
+    next(); next(); next(); // 3 at a time
   }
   function loadFull(i) {
     var o = order[i]; if (!o || full[o.id] || loading[o.id]) return;
@@ -248,7 +248,7 @@
     $('v-count').textContent = (i + 1) + ' of ' + order.length;
     $('v-prev').disabled = i === 0; $('v-next').disabled = i === order.length - 1;
     document.querySelectorAll('#v-chips button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === o.stage); });
-    loadFull(i); loadFull(i + 1); loadFull(i - 1);
+    loadFull(i); loadFull(i + 1); loadFull(i - 1); loadFull(i + 2);
   }
   var viewerOpen = false;
   function openViewer(i) {
@@ -294,6 +294,9 @@
     if (e.key === 'ArrowLeft') goTo(cur - 1, true);
     if (e.key === 'ArrowRight') goTo(cur + 1, true);
   });
+
+  // A new link pasted into a tab that is already open on this page: load that job.
+  window.addEventListener('hashchange', function () { if (!viewerOpen) location.reload(); });
 
   load();
 })();

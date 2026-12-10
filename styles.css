@@ -274,3 +274,4 @@ h1, h2, h3, .section-title, .gal-day, .field-label, label, .summary b, .job-item
 .stage-bar button { font-family: var(--head); font-weight: 600; }
 .share-box, .gal-job, .summary div, .up-item { border-color: var(--line); }
 .upbar { font-size: 15px; }
+.prep { margin: 0; font-size: 14px; font-weight: 600; color: var(--navy); background: #eaf4e5; border-radius: 8px; padding: 8px 10px; }

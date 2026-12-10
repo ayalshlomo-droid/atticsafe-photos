@@ -283,18 +283,27 @@
     ctx.drawImage(source, 0, 0, c.width, c.height);
     return c;
   }
+  // Each photo is saved 3 ways: full (1600 px, for Drive), screen-size (1080 px, what customers swipe through)
+  // and a small preview (360 px, for lists). The two small ones make the customer page fast.
+  async function makePreviews(canvas) {
+    const mid = drawScaled(canvas, canvas.width, canvas.height, 1080);
+    const view = await canvasToBlob(mid, 'image/jpeg', 0.74);
+    const small = drawScaled(mid, mid.width, mid.height, 360);
+    const thumb = await canvasToBlob(small, 'image/jpeg', 0.62);
+    mid.width = mid.height = 0; small.width = small.height = 0;
+    return { view, thumb };
+  }
   async function makePhoto(source, w, h) {
     const big = drawScaled(source, w, h, CFG.MAX_PHOTO_SIZE);
     const blob = await canvasToBlob(big, 'image/jpeg', CFG.JPEG_QUALITY);
-    const small = drawScaled(big, big.width, big.height, 320);
-    const thumb = await canvasToBlob(small, 'image/jpeg', 0.6);
+    const { view, thumb } = await makePreviews(big);
     big.width = big.height = 0; // free memory on iPhone
-    return { blob, thumb };
+    return { blob, thumb, view };
   }
   async function addPhoto(o) {
     const rec = {
       id: newId(), jobId: currentJob.id, jobName: currentJob.name, takenAt: o.takenAt, createdAt: Date.now(),
-      note: o.note || '', stage: o.stage || '', mime: o.mime || 'image/jpeg', blob: o.blob, thumb: o.thumb,
+      note: o.note || '', stage: o.stage || '', mime: o.mime || 'image/jpeg', blob: o.blob, thumb: o.thumb, view: o.view || null,
       pin: session.pin, worker: session.name, status: 'pending', attempts: 0, nextTry: 0, error: '',
     };
     await DB.put('photos', rec);
@@ -358,9 +367,9 @@
       const takenAt = f.lastModified && f.lastModified < Date.now() + 60000 ? f.lastModified : Date.now();
       try {
         const { img, url } = await loadImage(f);
-        const { blob, thumb } = await makePhoto(img, img.naturalWidth, img.naturalHeight);
+        const { blob, thumb, view } = await makePhoto(img, img.naturalWidth, img.naturalHeight);
         URL.revokeObjectURL(url);
-        await addPhoto({ blob, thumb, takenAt, note, stage, mime: 'image/jpeg' });
+        await addPhoto({ blob, thumb, view, takenAt, note, stage, mime: 'image/jpeg' });
         added++;
       } catch (e) {
         // Browser cannot open this format (e.g. HEIC on some Android phones): send the original if it isn't huge.
@@ -477,10 +486,10 @@
     const fl = $('cam-flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60);
     if (navigator.vibrate) navigator.vibrate(25);
     try {
-      const { blob, thumb } = await makePhoto(video, w, h);
+      const { blob, thumb, view } = await makePhoto(video, w, h);
       cam.count++;
       updateCamCounter(thumb);
-      await addPhoto({ blob, thumb, takenAt, stage, mime: 'image/jpeg' });
+      await addPhoto({ blob, thumb, view, takenAt, stage, mime: 'image/jpeg' });
     } catch (e) { toast('Could not take photo: ' + e.message); }
   });
 
@@ -547,10 +556,12 @@
       const retry = !!p.sent; // tells the server to check for a copy that already arrived
       if (!p.sent) { p.sent = true; await DB.put('photos', p); }
       const data = await blobToBase64(p.blob);
+      const thumb = p.thumb && p.view ? await blobToBase64(p.thumb) : '';
+      const view = p.thumb && p.view ? await blobToBase64(p.view) : '';
       const r = await api('upload', {
-        jobId, clientId: p.id, takenAt: p.takenAt, mime: p.mime, note: p.note, stage: p.stage || '', retry, data,
+        jobId, clientId: p.id, takenAt: p.takenAt, mime: p.mime, note: p.note, stage: p.stage || '', retry, data, thumb, view,
       }, { pin: p.pin, timeout: 120000 });
-      p.status = 'done'; p.blob = null; p.fileName = r.fileName; p.uploadedAt = Date.now(); p.error = '';
+      p.status = 'done'; p.blob = null; p.view = null; p.fileName = r.fileName; p.uploadedAt = Date.now(); p.error = '';
       await DB.put('photos', p);
     } catch (e) {
       p = (await DB.get('photos', p.id)) || p;
@@ -807,11 +818,43 @@
       if (shareJob !== j) return;
       sharePhotos = r.job.photos; shareToken = r.job.shareToken || '';
       drawShareLink(); drawSharePhotos();
+      backfillPreviews(j, sharePhotos.filter((p) => !p.hasPreview));
     } catch (e) {
       if (e.code === 'bad_pin') return forceLogout();
       $('share-status').textContent = e.code === 'network' ? 'No signal. Try again when you have signal.' : e.message;
     }
   }
+  // Older photos (uploaded before previews existed) get their previews made here, on the owner's phone.
+  let backfillRun = 0;
+  async function backfillPreviews(job, list) {
+    const run = ++backfillRun;
+    if (!list.length) { $('share-prep').hidden = true; return; }
+    let done = 0;
+    const status = () => { $('share-prep').hidden = false; $('share-prep').textContent = 'Speeding up older photos for the customer page… ' + done + ' of ' + list.length; };
+    status();
+    const queue = list.slice();
+    const worker = async () => {
+      while (queue.length && run === backfillRun && shareJob === job) {
+        const p = queue.shift();
+        try {
+          const r = await api('image', { id: p.id }, { timeout: 90000 });
+          const img = new Image(); img.src = r.image; await img.decode();
+          const c = drawScaled(img, img.naturalWidth, img.naturalHeight, 1600);
+          const { view, thumb } = await makePreviews(c);
+          c.width = c.height = 0;
+          await api('setPreviews', { id: p.id, thumb: await blobToBase64(thumb), view: await blobToBase64(view) }, { timeout: 90000 });
+          p.hasPreview = true;
+        } catch (e) { /* try again next time the screen opens */ }
+        done++; if (run === backfillRun) status();
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    if (run === backfillRun) {
+      $('share-prep').textContent = done === list.length ? '✓ All photos are ready for a fast customer page.' : 'Some older photos could not be prepared. They will be tried again next time.';
+      setTimeout(() => { if (run === backfillRun) $('share-prep').hidden = true; }, 5000);
+    }
+  }
+
   function drawShareLink() {
     $('share-status').hidden = !!shareToken;
     $('share-status').textContent = shareToken ? '' : 'No customer link yet. Create one, then pick the photos the customer can see.';
