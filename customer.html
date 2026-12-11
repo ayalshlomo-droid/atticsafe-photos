@@ -5,8 +5,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Attic Safe</title>
   <script>
-    // Older customer links (customer.html?t=…) open the new photo page.
-    location.replace('v.html#' + (new URLSearchParams(location.search).get('t') || '').replace(/[^A-Za-z0-9]/g, ''));
+    // Older customer links (customer.html?t=…) open the photos at photos.atticsafe.com
+    location.replace('https://photos.atticsafe.com/v#' + (new URLSearchParams(location.search).get('t') || '').replace(/[^A-Za-z0-9]/g, ''));
   </script>
 </head>
 <body></body>

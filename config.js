@@ -8,5 +8,5 @@ window.ATTICSAFE_CONFIG = {
   JPEG_QUALITY: 0.8,
 
   // Where customer links point. Empty = same address as this app (…/v#code).
-  CUSTOMER_LINK_BASE: '',
+  CUSTOMER_LINK_BASE: 'https://photos.atticsafe.com/v',
 };
