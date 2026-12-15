@@ -289,3 +289,5 @@ h1, h2, h3, .section-title, .gal-day, .field-label, label, .summary b, .job-item
 .btn-danger { background: var(--red); color: #fff; border: 0; }
 #del-sheet .sheet .btn + .btn { margin-top: 10px; }
 #del-text b { color: var(--text, #222); }
+.sh-tile.video { background: #1d2a33; }
+.sh-tile .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; display: flex; align-items: center; justify-content: center; pointer-events: none; padding-left: 3px; }

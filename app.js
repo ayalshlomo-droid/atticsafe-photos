@@ -994,7 +994,7 @@
   $('viewer-close').addEventListener('click', () => { $('viewer').hidden = true; $('viewer-img').src = ''; });
 
   /* ---------------- customer link (owners) ---------------- */
-  let shareJob = null, sharePhotos = [], shareToken = '', shareVideos = 0;
+  let shareJob = null, sharePhotos = [], shareToken = '';
   // Short customer link:  https://…/v#k3Xa9QmB
   const customerUrl = (t) => (CFG.CUSTOMER_LINK_BASE || new URL('v', location.href).href.split('#')[0]) + '#' + t;
 
@@ -1013,10 +1013,9 @@
     try {
       const r = await api('jobPhotos', { jobId: j.id }, { timeout: 45000 });
       if (shareJob !== j) return;
-      sharePhotos = r.job.photos.filter((p) => !p.isVideo); shareToken = r.job.shareToken || '';
-      shareVideos = r.job.photos.length - sharePhotos.length;
+      sharePhotos = r.job.photos; shareToken = r.job.shareToken || '';
       drawShareLink(); drawSharePhotos();
-      backfillPreviews(j, sharePhotos.filter((p) => !p.hasPreview));
+      backfillPreviews(j, sharePhotos.filter((p) => !p.hasPreview && !p.isVideo));
     } catch (e) {
       if (e.code === 'bad_pin') return forceLogout();
       $('share-status').textContent = e.code === 'network' ? 'No signal. Try again when you have signal.' : e.message;
@@ -1061,8 +1060,8 @@
   }
   function drawShareCount() {
     const n = sharePhotos.filter((p) => p.shown).length;
-    $('share-count').textContent = (sharePhotos.length ? n + ' of ' + sharePhotos.length + ' photos visible to the customer' : 'No photos in this job yet.') +
-      (shareVideos ? ' · ' + shareVideos + ' video' + (shareVideos > 1 ? 's are' : ' is') + ' in Drive only (not on the customer page)' : '');
+    const nv = sharePhotos.filter((p) => p.isVideo).length;
+    $('share-count').textContent = sharePhotos.length ? n + ' of ' + countLabel(sharePhotos.length - nv, nv) + ' visible to the customer' : 'No photos in this job yet.';
   }
   function drawSharePhotos() {
     drawShareCount();
@@ -1071,7 +1070,7 @@
       const ps = sharePhotos.filter((p) => (p.stage || '') === k);
       if (!ps.length) return '';
       return '<div class="gal-day">' + label + ' · ' + ps.length + '</div><div class="thumb-grid">' + ps.map((p) =>
-        '<div class="sh-cell"><div class="sh-tile' + (p.shown ? ' shown' : '') + '" data-pid="' + esc(p.id) + '" role="button" aria-pressed="' + p.shown + '"><img alt="" data-tid="' + esc(p.id) + '">' +
+        '<div class="sh-cell"><div class="sh-tile' + (p.shown ? ' shown' : '') + (p.isVideo ? ' video' : '') + '" data-pid="' + esc(p.id) + '" role="button" aria-pressed="' + p.shown + '"><img alt="" data-tid="' + esc(p.id) + '">' + (p.isVideo ? '<span class="play">▶</span>' : '') +
         '<span class="eye">' + (p.shown ? '✓ Visible' : 'Hidden') + '</span></div><button class="stage-chip" data-for="' + esc(p.id) + '">✎ Change stage</button></div>').join('') + '</div>';
     }).join('');
     queueThumbs(sharePhotos.map((p) => p.id));
