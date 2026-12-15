@@ -97,6 +97,7 @@
     <h2 class="section-title">Photos &amp; videos from this phone</h2>
     <p class="muted small" id="job-empty">No photos yet.</p>
     <div class="thumb-grid" id="job-photos"></div>
+    <button class="btn btn-danger-outline btn-block" id="btn-delete-job" hidden style="margin-top:32px">🗑 Delete this customer</button>
   </main>
 </section>
 
@@ -231,6 +232,16 @@
       <button class="btn" data-s="after">After</button>
     </div>
     <button class="btn btn-secondary btn-block" id="stage-cancel">Cancel</button>
+  </div>
+</div>
+
+<!-- DELETE CUSTOMER (owners) -->
+<div class="sheet-bg" id="del-sheet" hidden>
+  <div class="sheet">
+    <h2 id="del-title">Delete customer?</h2>
+    <p id="del-text" class="muted">Checking…</p>
+    <button class="btn btn-danger btn-block" id="del-yes" disabled>Delete</button>
+    <button class="btn btn-secondary btn-block" id="del-no">Cancel</button>
   </div>
 </div>
 

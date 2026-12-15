@@ -284,3 +284,8 @@ h1, h2, h3, .section-title, .gal-day, .field-label, label, .summary b, .job-item
 .thumb .vbar i { display: block; height: 100%; background: var(--green); }
 .up-item .vid { display: inline-block; background: var(--navy); color: #fff; font-size: 11px; font-weight: 700; border-radius: 5px; padding: 1px 5px; margin-right: 4px; }
 .viewer .play-link { display: inline-block; margin-top: 10px; background: var(--green); color: #fff !important; padding: 12px 18px; border-radius: 8px; text-decoration: none; }
+
+/* delete customer */
+.btn-danger { background: var(--red); color: #fff; border: 0; }
+#del-sheet .sheet .btn + .btn { margin-top: 10px; }
+#del-text b { color: var(--text, #222); }

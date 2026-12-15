@@ -261,6 +261,59 @@
     } finally { btn.disabled = false; }
   });
 
+  /* ---------------- delete a customer (owners) ---------------- */
+  let delJob = null;
+  $('btn-delete-job').addEventListener('click', async () => {
+    if (!currentJob || !session || !session.admin) return;
+    const j = delJob = currentJob;
+    $('del-title').textContent = 'Delete ' + j.customer + '?';
+    $('del-text').textContent = 'Checking photos…';
+    $('del-yes').disabled = true;
+    $('toast').hidden = true;
+    $('del-sheet').hidden = false;
+    const onPhone = (await DB.all('photos')).filter((p) => p.jobId === j.id && p.status !== 'done').length;
+    let what = '';
+    if (j.local || String(j.id).startsWith('local-')) {
+      what = 'This customer is only on this phone (not in Google Drive yet).';
+    } else {
+      try {
+        const r = await api('jobPhotos', { jobId: j.id }, { timeout: 45000 });
+        if (delJob !== j) return;
+        const nv = r.job.photos.filter((p) => p.isVideo).length;
+        what = 'The folder <b>' + esc(j.customer) + '</b> with <b>' + countLabel(r.job.photos.length - nv, nv) + '</b> will be moved to Google Drive’s <b>Trash</b>. ' +
+          'You can restore it from the Trash for 30 days.' + (r.job.shareToken ? ' The customer link will stop working.' : '');
+      } catch (e) {
+        if (delJob !== j) return;
+        if (e.code === 'bad_pin') { $('del-sheet').hidden = true; return forceLogout(); }
+        $('del-text').textContent = e.code === 'network' ? 'No signal. Try again when you have signal.' : e.message;
+        return;
+      }
+    }
+    $('del-text').innerHTML = what + (onPhone ? '<br><br><b>' + onPhone + '</b> not-yet-uploaded item' + (onPhone > 1 ? 's' : '') + ' on this phone will be removed too.' : '');
+    $('del-yes').disabled = false;
+  });
+  $('del-no').addEventListener('click', () => { delJob = null; $('del-sheet').hidden = true; });
+  $('del-sheet').addEventListener('click', (e) => { if (e.target === $('del-sheet')) { delJob = null; $('del-sheet').hidden = true; } });
+  $('del-yes').addEventListener('click', async () => {
+    const j = delJob; if (!j) return;
+    const btn = $('del-yes'); btn.disabled = true; btn.textContent = 'Deleting…';
+    try {
+      const isLocal = j.local || String(j.id).startsWith('local-');
+      if (!isLocal) await api('deleteJob', { jobId: j.id }, { timeout: 120000 });
+      for (const p of await DB.all('photos')) if (p.jobId === j.id) { urls.delete(p.id); await DB.del('photos', p.id); }
+      if (isLocal) await DB.del('jobs', j.id);
+      LS.set('jobs', jobsCache().filter((x) => x.id !== j.id));
+      LS.del('stage_' + j.id);
+      $('del-sheet').hidden = true; delJob = null; currentJob = null;
+      setRoot('jobs');
+      updateQueueUI();
+      toast(j.customer + ' was deleted.' + (isLocal ? '' : ' To undo, restore the folder from Google Drive’s Trash.'), 5000);
+    } catch (e) {
+      if (e.code === 'bad_pin') { $('del-sheet').hidden = true; return forceLogout(); }
+      $('del-text').textContent = e.code === 'network' ? 'No signal — nothing was deleted. Try again.' : 'Could not delete: ' + e.message;
+    } finally { btn.disabled = false; btn.textContent = 'Delete'; }
+  });
+
   /* ---------------- Before / During / After ---------------- */
   function getStage(jobId) { return LS.get('stage_' + jobId, 'before'); }
   function drawStageBar(id, s) { document.querySelectorAll('#' + id + ' button').forEach((b) => b.classList.toggle('on', b.dataset.s === s)); }
@@ -361,6 +414,7 @@
   async function renderJobPhotos() {
     if (!currentJob) return;
     $('btn-share').hidden = !(session && session.admin);
+    $('btn-delete-job').hidden = !(session && session.admin);
     const photos = (await DB.all('photos')).filter((p) => p.jobId === currentJob.id).sort((a, b) => b.createdAt - a.createdAt);
     $('job-empty').hidden = photos.length > 0;
     $('job-photos').innerHTML = photos.map((p) => {
@@ -628,6 +682,9 @@
         p.error = 'PIN of ' + (p.worker || 'this worker') + ' is no longer valid';
         p.nextTry = Date.now() + 60 * 60 * 1000;
         if (session && p.pin === session.pin) { await DB.put('photos', p); forceLogout(); return; }
+      } else if (/deleted in Drive/.test(e.message)) {
+        p.error = 'This customer was deleted';
+        p.nextTry = Date.now() + 24 * 3600 * 1000;
       } else if (e.code === 'restart') {
         p.nextTry = 0;
       } else {
