@@ -89,10 +89,12 @@
   </header>
   <main class="content">
     <button class="btn btn-primary btn-xl btn-block" id="btn-camera">📷 Take photos</button>
+    <button class="btn btn-secondary btn-block" id="btn-video">🎥 Record video</button>
     <button class="btn btn-secondary btn-block" id="btn-gallery">🖼 Upload from gallery</button>
     <button class="btn btn-navy btn-block" id="btn-share" hidden>👁 Customer link</button>
-    <input type="file" id="file-input" accept="image/*" multiple hidden>
-    <h2 class="section-title">Photos from this phone</h2>
+    <input type="file" id="file-input" accept="image/*,video/*" multiple hidden>
+    <input type="file" id="video-input" accept="video/*" capture="environment" hidden>
+    <h2 class="section-title">Photos &amp; videos from this phone</h2>
     <p class="muted small" id="job-empty">No photos yet.</p>
     <div class="thumb-grid" id="job-photos"></div>
   </main>

@@ -300,9 +300,43 @@
     big.width = big.height = 0; // free memory on iPhone
     return { blob, thumb, view };
   }
+  // A still picture from the video (for lists and the owners' gallery). Returns null if the phone can't decode it.
+  function videoPoster(file) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      let done = false;
+      const finish = (val) => { if (done) return; done = true; clearTimeout(t); v.removeAttribute('src'); try { v.load(); } catch (e) { /* */ } URL.revokeObjectURL(url); resolve(val); };
+      const t = setTimeout(() => finish(null), 12000);
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onerror = () => finish(null);
+      v.onloadedmetadata = () => { try { v.currentTime = Math.min(0.6, (v.duration || 1) / 2); } catch (e) { finish(null); } };
+      v.onseeked = async () => {
+        try {
+          if (!v.videoWidth) return finish(null);
+          const c = drawScaled(v, v.videoWidth, v.videoHeight, 1600);
+          const pv = await makePreviews(c);
+          c.width = c.height = 0;
+          finish(pv);
+        } catch (e) { finish(null); }
+      };
+      v.src = url;
+    });
+  }
+  const isVideoFile = (f) => /^video\//.test(f.type) || /\.(mov|mp4|m4v|3gp|webm)$/i.test(f.name || '');
+  const videoMime = (f) => f.type && /^video\//.test(f.type) ? f.type : (/\.mov$/i.test(f.name || '') ? 'video/quicktime' : 'video/mp4');
+  function countLabel(nPhotos, nVideos) {
+    const a = [];
+    if (nPhotos || !nVideos) a.push(nPhotos + ' photo' + (nPhotos === 1 ? '' : 's'));
+    if (nVideos) a.push(nVideos + ' video' + (nVideos === 1 ? '' : 's'));
+    return a.join(' and ');
+  }
+  const fmtMB = (b) => (b / 1048576 >= 1000 ? (b / 1073741824).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1048576)) + ' MB');
+
   async function addPhoto(o) {
     const rec = {
       id: newId(), jobId: currentJob.id, jobName: currentJob.name, takenAt: o.takenAt, createdAt: Date.now(),
+      kind: o.kind || 'photo', size: o.size || 0, name: o.name || '',
       note: o.note || '', stage: o.stage || '', mime: o.mime || 'image/jpeg', blob: o.blob, thumb: o.thumb, view: o.view || null,
       pin: session.pin, worker: session.name, status: 'pending', attempts: 0, nextTry: 0, error: '',
     };
@@ -329,23 +363,35 @@
     $('btn-share').hidden = !(session && session.admin);
     const photos = (await DB.all('photos')).filter((p) => p.jobId === currentJob.id).sort((a, b) => b.createdAt - a.createdAt);
     $('job-empty').hidden = photos.length > 0;
-    $('job-photos').innerHTML = photos.map((p) =>
-      '<div class="thumb"><img src="' + thumbUrl(p) + '" alt="">' + (p.stage ? '<span class="stg">' + STAGE_LABEL[p.stage] + '</span>' : '') + '<span class="st ' + p.status + '">' + statusLabel(p) + '</span></div>').join('');
+    $('job-photos').innerHTML = photos.map((p) => {
+      const vid = p.kind === 'video';
+      const prog = vid && p.status === 'uploading' ? videoProgress.get(p.id) || 0 : null;
+      return '<div class="thumb' + (vid ? ' video' : '') + '">' + (thumbUrl(p) ? '<img src="' + thumbUrl(p) + '" alt="">' : '') + (vid ? '<span class="play">▶</span>' : '') +
+        (p.stage ? '<span class="stg">' + STAGE_LABEL[p.stage] + '</span>' : '') +
+        '<span class="st ' + p.status + '">' + (prog !== null ? Math.floor(prog * 100) + '%' : statusLabel(p)) + '</span>' +
+        (prog !== null ? '<span class="vbar"><i style="width:' + (prog * 100) + '%"></i></span>' : '') + '</div>';
+    }).join('');
   }
 
   /* ---------------- gallery upload ---------------- */
   let picked = [];
   $('btn-gallery').addEventListener('click', () => { $('file-input').value = ''; $('file-input').click(); });
-  $('file-input').addEventListener('change', () => {
-    picked = Array.from($('file-input').files || []).filter((f) => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+  $('btn-video').addEventListener('click', () => { $('video-input').value = ''; $('video-input').click(); });
+  $('file-input').addEventListener('change', () => showPicked($('file-input').files));
+  $('video-input').addEventListener('change', () => showPicked($('video-input').files));
+  function showPicked(files) {
+    picked = Array.from(files || []).filter((f) => isVideoFile(f) || /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
     if (!picked.length) return;
-    $('pick-title').textContent = 'Upload ' + picked.length + ' photo' + (picked.length > 1 ? 's' : '');
-    $('pick-previews').innerHTML = picked.slice(0, 30).map((f) => '<div class="thumb"><img src="' + URL.createObjectURL(f) + '" alt=""></div>').join('');
+    const nv = picked.filter(isVideoFile).length;
+    $('pick-title').textContent = 'Upload ' + countLabel(picked.length - nv, nv);
+    $('pick-previews').innerHTML = picked.slice(0, 30).map((f) => isVideoFile(f)
+      ? '<div class="thumb video"><video muted playsinline preload="metadata" src="' + URL.createObjectURL(f) + '#t=0.5"></video><span class="play">▶</span></div>'
+      : '<div class="thumb"><img src="' + URL.createObjectURL(f) + '" alt=""></div>').join('');
     $('pick-note').value = '';
     drawStageBar('pick-stage', getStage(currentJob.id));
     $('pick-upload').disabled = false; $('pick-upload').textContent = 'Upload';
     go('pick');
-  });
+  }
   $('pick-cancel').addEventListener('click', () => { picked = []; back(); });
   async function loadImage(file) {
     const url = URL.createObjectURL(file);
@@ -360,11 +406,20 @@
     const btn = $('pick-upload'); btn.disabled = true;
     const note = $('pick-note').value.trim();
     const stage = getStage(currentJob.id);
-    let added = 0, failed = 0;
+    let added = 0, failed = 0, videos = 0, tooBig = 0;
     for (let i = 0; i < picked.length; i++) {
       btn.textContent = 'Preparing ' + (i + 1) + ' of ' + picked.length + '…';
       const f = picked[i];
       const takenAt = f.lastModified && f.lastModified < Date.now() + 60000 ? f.lastModified : Date.now();
+      if (isVideoFile(f)) {
+        if (f.size > 4 * 1073741824) { tooBig++; continue; }
+        const pv = await videoPoster(f);
+        try {
+          await addPhoto({ kind: 'video', blob: f, size: f.size, name: f.name, mime: videoMime(f), thumb: pv ? pv.thumb : null, view: pv ? pv.view : null, takenAt, note, stage });
+          videos++;
+        } catch (e) { failed++; }
+        continue;
+      }
       try {
         const { img, url } = await loadImage(f);
         const { blob, thumb, view } = await makePhoto(img, img.naturalWidth, img.naturalHeight);
@@ -381,7 +436,7 @@
     }
     picked = [];
     back();
-    toast(added + ' photo' + (added === 1 ? '' : 's') + ' added — uploading' + (failed ? ' (' + failed + ' could not be read)' : ''));
+    toast(countLabel(added, videos) + ' added — uploading' + (failed ? ' (' + failed + ' could not be read)' : '') + (tooBig ? ' (' + tooBig + ' video too large, max 4 GB)' : ''), 3500);
   });
 
   /* ---------------- in-app camera ---------------- */
@@ -555,6 +610,7 @@
       p.jobId = jobId; p.status = 'uploading';
       const retry = !!p.sent; // tells the server to check for a copy that already arrived
       if (!p.sent) { p.sent = true; await DB.put('photos', p); }
+      if (p.kind === 'video') { await uploadVideo(p, jobId, retry); return; }
       const data = await blobToBase64(p.blob);
       const thumb = p.thumb && p.view ? await blobToBase64(p.thumb) : '';
       const view = p.thumb && p.view ? await blobToBase64(p.view) : '';
@@ -572,6 +628,8 @@
         p.error = 'PIN of ' + (p.worker || 'this worker') + ' is no longer valid';
         p.nextTry = Date.now() + 60 * 60 * 1000;
         if (session && p.pin === session.pin) { await DB.put('photos', p); forceLogout(); return; }
+      } else if (e.code === 'restart') {
+        p.nextTry = 0;
       } else {
         p.nextTry = Date.now() + Math.min(60000, 4000 * Math.pow(2, Math.min(p.attempts, 4)));
       }
@@ -579,9 +637,80 @@
     }
   }
 
-  // Up to 3 photos upload at the same time (Google takes a few seconds per photo).
+  /* Videos go straight from the phone to Google Drive in 8 MB pieces, so a 1 GB video works
+     and a lost signal only repeats the last piece. */
+  const CHUNK = 8 * 1024 * 1024;
+  const videoProgress = new Map();
+  let lastProgressDraw = 0;
+  function setVideoProgress(id, frac) {
+    videoProgress.set(id, frac);
+    if (Date.now() - lastProgressDraw > 400) { lastProgressDraw = Date.now(); updateQueueUI(); }
+  }
+  function putChunk(url, blob, start, end, total, onProgress) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('PUT', url, true);
+      x.timeout = 10 * 60 * 1000;
+      x.setRequestHeader('Content-Range', blob ? 'bytes ' + start + '-' + (end - 1) + '/' + total : 'bytes */' + total);
+      if (blob && x.upload) x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(start + e.loaded); };
+      x.onload = () => {
+        let range = null;
+        try { if (/^range:/im.test(x.getAllResponseHeaders())) range = x.getResponseHeader('Range'); } catch (e) { /* not readable */ }
+        resolve({ status: x.status, range: range, text: x.responseText });
+      };
+      x.onerror = () => reject(Object.assign(new Error('No connection'), { code: 'network' }));
+      x.ontimeout = () => reject(Object.assign(new Error('Timed out (weak signal?)'), { code: 'network' }));
+      x.send(blob || null);
+    });
+  }
+  async function uploadVideo(p, jobId, retry) {
+    let fileId = null;
+    if (!p.uploadUrl) {
+      const r = await api('startVideo', {
+        jobId, clientId: p.id, takenAt: p.takenAt, mime: p.mime, size: p.size || p.blob.size, name: p.name, note: p.note, stage: p.stage || '', retry, origin: location.origin,
+      }, { pin: p.pin, timeout: 60000 });
+      if (r.done) fileId = r.fileId;
+      else { p.uploadUrl = r.uploadUrl; p.offset = 0; p.offsetUnsure = false; p.fileName = r.fileName; await DB.put('photos', p); }
+    }
+    const total = p.blob ? p.blob.size : p.size;
+    while (!fileId) {
+      if (p.offsetUnsure) { // ask Drive how much it already has
+        const s = await putChunk(p.uploadUrl, null, 0, 0, total);
+        if (s.status === 200 || s.status === 201) { fileId = JSON.parse(s.text).id; break; }
+        if (s.status === 404 || s.status === 410) { p.uploadUrl = null; p.offset = 0; await DB.put('photos', p); throw Object.assign(new Error('Upload expired — starting this video again'), { code: 'restart' }); }
+        if (s.status === 308) { const m = /bytes=0-(\d+)/.exec(s.range || ''); if (m) p.offset = Number(m[1]) + 1; else if (s.range === null && !p.offset) p.offset = 0; }
+        p.offsetUnsure = false; await DB.put('photos', p);
+      }
+      const start = p.offset || 0, end = Math.min(start + CHUNK, total);
+      let r;
+      try {
+        r = await putChunk(p.uploadUrl, p.blob.slice(start, end), start, end, total, (sent) => setVideoProgress(p.id, sent / total));
+      } catch (e) { p.offsetUnsure = true; await DB.put('photos', p); throw e; }
+      if (r.status === 200 || r.status === 201) { fileId = JSON.parse(r.text).id; break; }
+      if (r.status === 308) {
+        const m = /bytes=0-(\d+)/.exec(r.range || '');
+        p.offset = m ? Number(m[1]) + 1 : end;
+        await DB.put('photos', p);
+        setVideoProgress(p.id, p.offset / total);
+        continue;
+      }
+      if (r.status === 404 || r.status === 410) { p.uploadUrl = null; p.offset = 0; await DB.put('photos', p); throw Object.assign(new Error('Upload expired — starting this video again'), { code: 'restart' }); }
+      // Drive refused this piece: next try sends the video again from the start (same upload address).
+      p.offset = 0; p.offsetUnsure = r.status >= 500; await DB.put('photos', p);
+      throw Object.assign(new Error('Drive error ' + r.status), { code: 'network' });
+    }
+    const thumb = p.thumb && p.view ? await blobToBase64(p.thumb) : '';
+    const view = p.thumb && p.view ? await blobToBase64(p.view) : '';
+    await api('finishVideo', { fileId, thumb, view }, { pin: p.pin, timeout: 90000 });
+    videoProgress.delete(p.id);
+    p = (await DB.get('photos', p.id)) || p;
+    p.status = 'done'; p.blob = null; p.view = null; p.uploadUrl = null; p.uploadedAt = Date.now(); p.error = '';
+    await DB.put('photos', p);
+  }
+
+  // Up to 3 photos upload at the same time (Google takes a few seconds per photo). One video at a time.
   const MAX_PARALLEL = 3;
-  const active = new Set();
+  const active = new Set(), activeVideos = new Set();
   let pumping = false, pumpAgain = false;
   async function processQueue() {
     if (pumping) { pumpAgain = true; return; }
@@ -596,9 +725,11 @@
           .sort((a, b) => a.createdAt - b.createdAt);
         for (const p of ready) {
           if (active.size >= MAX_PARALLEL) break;
+          if (p.kind === 'video' && [...active].some((id) => activeVideos.has(id))) continue;
+          if (p.kind === 'video') activeVideos.add(p.id);
           active.add(p.id);
           uploadOne(p).catch((e) => console.error(e)).finally(() => {
-            active.delete(p.id);
+            active.delete(p.id); activeVideos.delete(p.id);
             updateQueueUI();
             processQueue();
           });
@@ -652,6 +783,9 @@
       uiPending = false;
       const all = await DB.all('photos');
       queueCounts.waiting = all.filter((p) => p.status !== 'done').length;
+      queueCounts.videos = all.filter((p) => p.status !== 'done' && p.kind === 'video').length;
+      const upv = all.find((p) => p.kind === 'video' && p.status === 'uploading');
+      queueCounts.videoPct = upv ? videoProgress.get(upv.id) || 0 : null;
       queueCounts.uploading = all.filter((p) => p.status === 'uploading').length;
       queueCounts.done = all.filter((p) => p.status === 'done').length;
       drawUpBar();
@@ -677,9 +811,11 @@
       upBarHadWork = true; clearTimeout(upBarDoneTimer);
       const offline = navigator.onLine === false;
       bar.className = 'upbar' + (offline ? ' offline' : '');
+      const nv = queueCounts.videos || 0;
+      const pct = queueCounts.videoPct != null ? ' (video ' + Math.floor(queueCounts.videoPct * 100) + '%)' : '';
       $('upbar-text').innerHTML = offline
-        ? '<b>No signal</b> · ' + n + ' photo' + (n > 1 ? 's' : '') + ' saved on this phone. They upload when signal returns — just open the app.'
-        : '<b>Uploading ' + n + ' photo' + (n > 1 ? 's' : '') + '…</b> Keep the app open.';
+        ? '<b>No signal</b> · ' + countLabel(n - nv, nv) + ' saved on this phone. They upload when signal returns — just open the app.'
+        : '<b>Uploading ' + countLabel(n - nv, nv) + pct + '…</b> Keep the app open.';
       bar.hidden = hideHere;
       setAwake(!offline);
     } else {
@@ -687,7 +823,7 @@
       if (upBarHadWork) {
         upBarHadWork = false;
         bar.className = 'upbar done';
-        $('upbar-text').innerHTML = '<b>✓ All photos uploaded.</b> Safe to close the app.';
+        $('upbar-text').innerHTML = '<b>✓ All uploaded.</b> Safe to close the app.';
         bar.hidden = hideHere;
         upBarDoneTimer = setTimeout(() => { bar.hidden = true; }, 5000);
       } else if (!upBarDoneTimer) bar.hidden = true;
@@ -703,11 +839,11 @@
     $('up-summary').innerHTML = '<div><b>' + waiting + '</b><span>Waiting</span></div><div><b>' + up + '</b><span>Uploading</span></div><div><b>' + done + '</b><span>Uploaded</span></div>';
     $('btn-retry').hidden = waiting === 0;
     $('up-list').innerHTML = all.slice(0, 200).map((p) =>
-      '<li class="up-item"><img src="' + thumbUrl(p) + '" alt=""><div class="t"><b>' + esc((p.jobName || '').split(' - ')[0]) + '</b><span>' +
+      '<li class="up-item"><img src="' + thumbUrl(p) + '" alt=""><div class="t"><b>' + (p.kind === 'video' ? '<span class="vid">VIDEO ' + fmtMB(p.size || 0) + '</span>' : '') + esc((p.jobName || '').split(' - ')[0]) + '</b><span>' +
       esc(fmtTime(p.takenAt)) + ' · ' + esc(p.worker || '') + (p.note ? ' · “' + esc(p.note) + '”' : '') + '</span>' +
       (p.status === 'error' ? '<br><span style="color:#c63d3d">' + esc(p.error) + '</span>' : '') +
-      '</div><span class="status ' + p.status + '">' + statusLabel(p) + '</span></li>').join('') ||
-      '<li class="muted">No photos on this phone yet.</li>';
+      '</div><span class="status ' + p.status + '">' + (p.kind === 'video' && p.status === 'uploading' ? Math.floor((videoProgress.get(p.id) || 0) * 100) + '%' : statusLabel(p)) + '</span></li>').join('') ||
+      '<li class="muted">Nothing on this phone yet.</li>';
   }
   $('btn-retry').addEventListener('click', async () => { await resetRetryTimes(); kickQueue(); toast('Retrying…'); });
 
@@ -715,7 +851,7 @@
     const all = await DB.all('photos');
     const weekAgo = Date.now() - 3 * 24 * 3600 * 1000;
     for (const p of all) {
-      if (p.status === 'uploading') { p.status = 'pending'; await DB.put('photos', p); } // app was closed mid-upload
+      if (p.status === 'uploading') { p.status = 'pending'; if (p.uploadUrl) p.offsetUnsure = true; await DB.put('photos', p); } // app was closed mid-upload
       else if (p.status === 'done' && p.uploadedAt < weekAgo) await DB.del('photos', p.id);
     }
   }
@@ -754,12 +890,13 @@
     try {
       const r = await api('jobPhotos', { jobId: el.dataset.id }, { timeout: 45000 });
       const photos = r.job.photos;
-      el.querySelector('.count').textContent = photos.length + ' photo' + (photos.length === 1 ? '' : 's');
+      const nvid = photos.filter((p) => p.isVideo).length;
+      el.querySelector('.count').textContent = countLabel(photos.length - nvid, nvid);
       const byDay = {};
       photos.forEach((p) => { (byDay[p.date] = byDay[p.date] || []).push(p); });
       el.querySelector('.days').innerHTML = Object.keys(byDay).sort().reverse().map((d) =>
         '<div class="gal-day">' + esc(d) + ' · ' + byDay[d].length + '</div><div class="thumb-grid">' +
-        byDay[d].map((p) => '<button class="thumb" data-pid="' + esc(p.id) + '" data-info="' + esc(JSON.stringify(p)) + '"><img alt="" data-tid="' + esc(p.id) + '"></button>').join('') +
+        byDay[d].map((p) => '<button class="thumb' + (p.isVideo ? ' video' : '') + '" data-pid="' + esc(p.id) + '" data-info="' + esc(JSON.stringify(p)) + '"><img alt="" data-tid="' + esc(p.id) + '">' + (p.isVideo ? '<span class="play">▶</span>' : '') + '</button>').join('') +
         '</div>').join('');
       queueThumbs(photos.map((p) => p.id));
     } catch (e) {
@@ -790,14 +927,17 @@
     const p = JSON.parse(b.dataset.info);
     $('viewer-img').src = thumbCache.get(p.id) || '';
     $('viewer-info').innerHTML = '<b>' + esc(p.worker) + '</b> · ' + esc(p.date) + ' ' + esc(p.time) +
-      (p.note ? '<br>“' + esc(p.note) + '”' : '') + '<br><a href="' + esc(p.url) + '" target="_blank" rel="noopener">Open in Google Drive ↗</a>';
+      (p.note ? '<br>“' + esc(p.note) + '”' : '') +
+      (p.isVideo ? '<br><a class="play-link" href="' + esc(p.url) + '" target="_blank" rel="noopener">▶ Play video in Google Drive</a>'
+        : '<br><a href="' + esc(p.url) + '" target="_blank" rel="noopener">Open in Google Drive ↗</a>');
     $('viewer').hidden = false;
+    if (p.isVideo) return;
     try { const r = await api('image', { id: p.id }, { timeout: 60000 }); if (!$('viewer').hidden) $('viewer-img').src = r.image; } catch (err) { /* keep thumbnail */ }
   });
   $('viewer-close').addEventListener('click', () => { $('viewer').hidden = true; $('viewer-img').src = ''; });
 
   /* ---------------- customer link (owners) ---------------- */
-  let shareJob = null, sharePhotos = [], shareToken = '';
+  let shareJob = null, sharePhotos = [], shareToken = '', shareVideos = 0;
   // Short customer link:  https://…/v#k3Xa9QmB
   const customerUrl = (t) => (CFG.CUSTOMER_LINK_BASE || new URL('v', location.href).href.split('#')[0]) + '#' + t;
 
@@ -816,7 +956,8 @@
     try {
       const r = await api('jobPhotos', { jobId: j.id }, { timeout: 45000 });
       if (shareJob !== j) return;
-      sharePhotos = r.job.photos; shareToken = r.job.shareToken || '';
+      sharePhotos = r.job.photos.filter((p) => !p.isVideo); shareToken = r.job.shareToken || '';
+      shareVideos = r.job.photos.length - sharePhotos.length;
       drawShareLink(); drawSharePhotos();
       backfillPreviews(j, sharePhotos.filter((p) => !p.hasPreview));
     } catch (e) {
@@ -863,7 +1004,8 @@
   }
   function drawShareCount() {
     const n = sharePhotos.filter((p) => p.shown).length;
-    $('share-count').textContent = sharePhotos.length ? n + ' of ' + sharePhotos.length + ' photos visible to the customer' : 'No photos in this job yet.';
+    $('share-count').textContent = (sharePhotos.length ? n + ' of ' + sharePhotos.length + ' photos visible to the customer' : 'No photos in this job yet.') +
+      (shareVideos ? ' · ' + shareVideos + ' video' + (shareVideos > 1 ? 's are' : ' is') + ' in Drive only (not on the customer page)' : '');
   }
   function drawSharePhotos() {
     drawShareCount();

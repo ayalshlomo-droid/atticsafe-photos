@@ -275,3 +275,12 @@ h1, h2, h3, .section-title, .gal-day, .field-label, label, .summary b, .job-item
 .share-box, .gal-job, .summary div, .up-item { border-color: var(--line); }
 .upbar { font-size: 15px; }
 .prep { margin: 0; font-size: 14px; font-weight: 600; color: var(--navy); background: #eaf4e5; border-radius: 8px; padding: 8px 10px; }
+
+/* videos */
+.thumb.video { background: #1d2a33; }
+.thumb .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; display: flex; align-items: center; justify-content: center; pointer-events: none; padding-left: 3px; }
+.thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .vbar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.35); }
+.thumb .vbar i { display: block; height: 100%; background: var(--green); }
+.up-item .vid { display: inline-block; background: var(--navy); color: #fff; font-size: 11px; font-weight: 700; border-radius: 5px; padding: 1px 5px; margin-right: 4px; }
+.viewer .play-link { display: inline-block; margin-top: 10px; background: var(--green); color: #fff !important; padding: 12px 18px; border-radius: 8px; text-decoration: none; }
