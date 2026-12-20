@@ -986,12 +986,52 @@
     $('viewer-info').innerHTML = '<b>' + esc(p.worker) + '</b> · ' + esc(p.date) + ' ' + esc(p.time) +
       (p.note ? '<br>“' + esc(p.note) + '”' : '') +
       (p.isVideo ? '<br><a class="play-link" href="' + esc(p.url) + '" target="_blank" rel="noopener">▶ Play video in Google Drive</a>'
-        : '<br><a href="' + esc(p.url) + '" target="_blank" rel="noopener">Open in Google Drive ↗</a>');
+        : '<br><a href="' + esc(p.url) + '" target="_blank" rel="noopener">Open in Google Drive ↗</a>') +
+      (session && session.admin ? '<button type="button" class="viewer-del" id="viewer-del">🗑 Delete</button>' : '');
     $('viewer').hidden = false;
+    const vd = $('viewer-del');
+    if (vd) vd.onclick = () => {
+      const sec = b.closest('.gal-job'); const job = galJobs.find((x) => sec && x.id === sec.dataset.id);
+      askDeletePhoto(p, job, () => {
+        $('viewer').hidden = true; $('viewer-img').src = '';
+        const grid = b.parentElement; b.remove();
+        if (grid && !grid.children.length) { const day = grid.previousElementSibling; if (day && day.classList.contains('gal-day')) day.remove(); grid.remove(); }
+        if (sec) { const left = [...sec.querySelectorAll('.thumb[data-info]')].map((x) => JSON.parse(x.dataset.info)); const nv = left.filter((x) => x.isVideo).length; sec.querySelector('.count').textContent = countLabel(left.length - nv, nv); }
+      });
+    };
     if (p.isVideo) return;
     try { const r = await api('image', { id: p.id }, { timeout: 60000 }); if (!$('viewer').hidden) $('viewer-img').src = r.image; } catch (err) { /* keep thumbnail */ }
   });
   $('viewer-close').addEventListener('click', () => { $('viewer').hidden = true; $('viewer-img').src = ''; });
+
+  /* ---------------- delete one photo / video (owners) ---------------- */
+  let delpBusy = false;
+  function askDeletePhoto(p, job, done) {
+    if (delpBusy) return;
+    const what = p.isVideo ? 'video' : 'photo';
+    $('delp-title').textContent = 'Delete this ' + what + '?';
+    $('delp-thumb').src = thumbCache.get(p.id) || '';
+    $('delp-text').textContent = 'It is removed from ' + (job && job.customer ? job.customer + '’s' : 'this customer’s') + ' photos' +
+      (p.shown ? ' and from the customer’s page' : '') + ', and goes to Google Drive’s Trash. You can restore it from the Trash for 30 days.';
+    const yes = $('delp-yes'); yes.disabled = false; yes.textContent = 'Delete ' + what;
+    $('toast').hidden = true;
+    $('delp-sheet').hidden = false;
+    const close = () => { $('delp-sheet').hidden = true; yes.onclick = null; };
+    $('delp-no').onclick = close;
+    $('delp-sheet').onclick = (e) => { if (e.target === $('delp-sheet') && !delpBusy) close(); };
+    yes.onclick = async () => {
+      delpBusy = true; yes.disabled = true; yes.textContent = 'Deleting…';
+      try {
+        await api('deletePhoto', { id: p.id }, { timeout: 45000 });
+        thumbCache.delete(p.id);
+        close(); done(); toast((p.isVideo ? 'Video' : 'Photo') + ' deleted · in Google Drive’s Trash for 30 days');
+      } catch (err) {
+        if (err.code === 'bad_pin') { close(); return forceLogout(); }
+        yes.disabled = false; yes.textContent = 'Delete ' + what;
+        $('delp-text').textContent = err.code === 'network' ? 'No signal — nothing was deleted. Try again.' : 'Could not delete: ' + err.message;
+      } finally { delpBusy = false; }
+    };
+  }
 
   /* ---------------- customer link (owners) ---------------- */
   let shareJob = null, sharePhotos = [], shareToken = '';
@@ -1071,7 +1111,8 @@
       if (!ps.length) return '';
       return '<div class="gal-day">' + label + ' · ' + ps.length + '</div><div class="thumb-grid">' + ps.map((p) =>
         '<div class="sh-cell"><div class="sh-tile' + (p.shown ? ' shown' : '') + (p.isVideo ? ' video' : '') + '" data-pid="' + esc(p.id) + '" role="button" aria-pressed="' + p.shown + '"><img alt="" data-tid="' + esc(p.id) + '">' + (p.isVideo ? '<span class="play">▶</span>' : '') +
-        '<span class="eye">' + (p.shown ? '✓ Visible' : 'Hidden') + '</span></div><button class="stage-chip" data-for="' + esc(p.id) + '">✎ Change stage</button></div>').join('') + '</div>';
+        '<span class="eye">' + (p.shown ? '✓ Visible' : 'Hidden') + '</span></div><button class="stage-chip" data-for="' + esc(p.id) + '">✎ Change stage</button>' +
+        '<button class="del-chip" data-del="' + esc(p.id) + '" aria-label="Delete this ' + (p.isVideo ? 'video' : 'photo') + '">🗑 Delete</button></div>').join('') + '</div>';
     }).join('');
     queueThumbs(sharePhotos.map((p) => p.id));
   }
@@ -1100,6 +1141,12 @@
   // so a tap near the bottom of a photo can never move it by accident.
   let stagePhoto = null;
   $('share-photos').addEventListener('click', (e) => {
+    const del = e.target.closest('.del-chip');
+    if (del) {
+      const p = sharePhotos.find((x) => x.id === del.dataset.del); if (!p) return;
+      askDeletePhoto(p, shareJob, () => { sharePhotos = sharePhotos.filter((x) => x.id !== p.id); drawSharePhotos(); queueThumbs(sharePhotos.map((x) => x.id)); });
+      return;
+    }
     const chip = e.target.closest('.stage-chip');
     const tile = chip ? $('share-photos').querySelector('.sh-tile[data-pid="' + chip.dataset.for + '"]') : e.target.closest('.sh-tile');
     if (!tile || tile.classList.contains('busy')) return;

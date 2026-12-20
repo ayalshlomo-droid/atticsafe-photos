@@ -291,3 +291,10 @@ h1, h2, h3, .section-title, .gal-day, .field-label, label, .summary b, .job-item
 #del-text b { color: var(--text, #222); }
 .sh-tile.video { background: #1d2a33; }
 .sh-tile .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; display: flex; align-items: center; justify-content: center; pointer-events: none; padding-left: 3px; }
+
+/* Delete one photo / video (owners) */
+.sh-cell .del-chip { border: 1.5px solid #e3b4b4; background: #fff; color: #b3261e; border-radius: 8px; font-size: 12px; font-weight: 600; padding: 6px 2px; }
+.sh-cell .del-chip:disabled { opacity: .5; }
+.viewer .viewer-del { display: inline-block; margin: 12px 0 0 10px; background: transparent; border: 1.5px solid #ff8a80; color: #ff8a80; border-radius: 8px; padding: 10px 16px; font-size: 15px; font-weight: 600; }
+.delp-thumb { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 10px; margin: 0 auto 10px; background: #eef2f4; }
+.delp-thumb:not([src]), .delp-thumb[src=""] { display: none; }
