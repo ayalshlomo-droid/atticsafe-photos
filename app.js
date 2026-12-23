@@ -190,29 +190,66 @@
     drawJobList();
     refreshJobs();
   }
+  // Workers know jobs by address, so the address comes first (the customer's name under it).
+  const jobLine = (j, extra) => '<div class="job-text"><b>' + esc(j.address || j.customer) + (extra || '') + '</b>' +
+    (j.address ? '<span>' + esc(j.customer) + '</span>' : '') + '</div><span class="chev">›</span>';
+  const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const ampm = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
+  function todayList() { const t = LS.get('today', null); return t && t.date === localDay() ? t.items || [] : []; }
+  function drawToday(q) {
+    const items = q ? [] : todayList();
+    $('today').hidden = !items.length;
+    $('today-list').innerHTML = items.map((t, i) =>
+      '<li class="job-item today-item" data-today="' + i + '" role="button" tabindex="0">' +
+      jobLine(t, '') .replace('<div class="job-text">', '<div class="job-text"><small class="today-when">' + esc((t.kind === 'insp' ? 'Inspection' : 'Job') + (t.time ? ' · ' + ampm(t.time) : '')) + '</small>') + '</li>').join('');
+  }
   async function drawJobList() {
     const q = $('job-search').value.trim().toLowerCase();
+    drawToday(q);
     const local = (await DB.all('jobs')).map((j) => Object.assign({ local: true }, j));
-    const jobs = local.concat(jobsCache()).filter((j) => !q || j.name.toLowerCase().includes(q));
+    const jobs = local.concat(jobsCache()).filter((j) => !q || j.name.toLowerCase().includes(q) || String(j.address || '').toLowerCase().includes(q));
     $('job-list').innerHTML = jobs.map((j) =>
-      '<li class="job-item" data-id="' + esc(j.id) + '" role="button" tabindex="0"><div class="job-text"><b>' + esc(j.customer) +
-      (j.local ? '<em class="badge-local">Not synced yet</em>' : '') + '</b><span>' + esc(j.address || '') +
-      '</span></div><span class="chev">›</span></li>').join('') ||
+      '<li class="job-item" data-id="' + esc(j.id) + '" role="button" tabindex="0">' + jobLine(j, j.local ? '<em class="badge-local">Not synced yet</em>' : '') + '</li>').join('') ||
       '<li class="muted">' + (q ? 'No matching jobs.' : 'No jobs yet. Tap “+ New job”.') + '</li>';
+    $('all-title').hidden = !todayList().length || !!q;
   }
   async function refreshJobs() {
     $('jobs-status').textContent = jobsCache().length ? '' : 'Loading jobs…';
     try {
       const r = await api('jobs');
       LS.set('jobs', r.jobs.map((j) => ({ id: j.id, name: j.name, customer: j.customer, address: j.address, url: j.url })));
+      // "Today" comes from the CRM calendar; keep it with the phone's own date.
+      LS.set('today', { date: localDay(), items: Array.isArray(r.today) && r.todayDate === localDay() ? r.today : [] });
       $('jobs-status').textContent = '';
       drawJobList();
+      return true;
     } catch (e) {
       if (e.code === 'bad_pin') return forceLogout();
       $('jobs-status').textContent = e.code === 'network' ? 'No signal — showing saved job list.' : e.message;
     }
   }
   $('job-search').addEventListener('input', drawJobList);
+  $('today-list').addEventListener('click', async (e) => {
+    const li = e.target.closest('.today-item'); if (!li) return;
+    const t = todayList()[Number(li.dataset.today)]; if (!t) return;
+    let j = t.id && jobsCache().find((x) => x.id === t.id);
+    if (!j && t.id) j = { id: t.id, name: t.customer + ' - ' + t.address, customer: t.customer, address: t.address };
+    if (!j) { // no photo folder yet: make it now (same as "+ New job", already filled in)
+      li.classList.add('busy');
+      try {
+        const r = await api('createJob', { customer: t.customer, address: t.address }, { timeout: 20000 });
+        j = { id: r.job.id, name: r.job.name, customer: r.job.customer, address: r.job.address, url: r.job.url };
+        LS.set('jobs', [j].concat(jobsCache().filter((x) => x.id !== j.id)));
+        t.id = j.id; const td = LS.get('today', null); if (td && td.items) { td.items = td.items.map((x) => (x.address === t.address && x.customer === t.customer ? Object.assign({}, x, { id: j.id }) : x)); LS.set('today', td); }
+      } catch (err) {
+        li.classList.remove('busy');
+        if (err.code === 'bad_pin') return forceLogout();
+        toast(err.code === 'network' ? 'No signal. Try again, or use + New job.' : err.message); return;
+      }
+      li.classList.remove('busy');
+    }
+    openJob(j);
+  });
   $('job-list').addEventListener('click', async (e) => {
     const li = e.target.closest('.job-item'); if (!li) return;
     const id = li.dataset.id;
@@ -220,12 +257,37 @@
     const j = local ? Object.assign({ local: true }, local) : jobsCache().find((x) => x.id === id);
     if (j) openJob(j);
   });
-  function openJob(j) {
+  function setJobHead(j) {
+    $('job-customer').textContent = j.address || j.customer;
+    $('job-address').textContent = j.address ? j.customer : '';
+  }
+  function openJob(j, fromLink) {
     currentJob = j;
-    $('job-customer').textContent = j.customer;
-    $('job-address').textContent = j.address || '';
+    setJobHead(j);
+    $('job-banner').hidden = !fromLink;
+    if (fromLink) $('job-banner-text').textContent = j.address || j.customer;
     go('job');
   }
+
+  /* ---------------- job links: …/atticsafe-photos/#job=<id> opens that job straight away ---------------- */
+  function takeJobLink() {
+    const m = /(?:^|[#&])job=([A-Za-z0-9_-]{3,})/.exec(location.hash || '');
+    if (!m) return false;
+    LS.set('pendingJob', m[1]);
+    history.replaceState(history.state, '', location.pathname + location.search); // clean address bar
+    return true;
+  }
+  async function openPendingJob() {
+    const id = LS.get('pendingJob', '');
+    if (!id || !session) return;
+    LS.del('pendingJob');
+    let j = jobsCache().find((x) => x.id === id);
+    if (!j) { $('jobs-status').textContent = 'Opening the job…'; await refreshJobs(); j = jobsCache().find((x) => x.id === id); }
+    if (!j) { toast('That job link did not work. Pick the job from the list.', 4500); return; }
+    if (current() !== 'jobs') setRoot('jobs');
+    openJob(j, true);
+  }
+  window.addEventListener('hashchange', () => { if (takeJobLink()) openPendingJob(); });
   function forceLogout() { session = null; LS.del('session'); setRoot('login'); $('login-error').textContent = 'Your PIN is no longer valid. Ask the office for a new one.'; }
 
   $('btn-new-job').addEventListener('click', () => {
@@ -244,7 +306,7 @@
       LS.set('jobs', [j].concat(jobsCache().filter((x) => x.id !== j.id)));
       $('nj-error').textContent = '';
       stack.pop(); history.replaceState({ d: stack.length }, ''); // replace "new job" with the job screen
-      currentJob = j; $('job-customer').textContent = j.customer; $('job-address').textContent = j.address;
+      currentJob = j; setJobHead(j); $('job-banner').hidden = true;
       stack.push('job'); render('job');
     } catch (err) {
       if (err.code === 'bad_pin') return forceLogout();
@@ -255,7 +317,7 @@
       $('nj-error').textContent = '';
       toast('No signal — job saved on this phone. It will be created in Drive automatically.', 4500);
       stack.pop(); history.replaceState({ d: stack.length }, '');
-      currentJob = Object.assign({ local: true }, j); $('job-customer').textContent = j.customer; $('job-address').textContent = j.address;
+      currentJob = Object.assign({ local: true }, j); setJobHead(j); $('job-banner').hidden = true;
       stack.push('job'); render('job');
       kickQueue();
     } finally { btn.disabled = false; }
@@ -1202,7 +1264,8 @@
   });
 
   /* ---------------- start ---------------- */
-  function startApp() { setRoot('jobs'); updateQueueUI(); kickQueue(); }
+  function startApp() { setRoot('jobs'); updateQueueUI(); kickQueue(); openPendingJob(); }
+  takeJobLink();
 
   drawPin();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

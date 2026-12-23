@@ -51,9 +51,14 @@
     <button id="menu-logout" class="danger">Log out</button>
   </div>
   <main class="content">
+    <section class="today" id="today" hidden>
+      <h2 class="today-title">📅 Today</h2>
+      <ul class="job-list" id="today-list"></ul>
+    </section>
     <button class="btn btn-primary btn-block" id="btn-new-job">+ New job</button>
-    <input type="search" id="job-search" class="input" placeholder="Search customer or address" autocomplete="off">
+    <input type="search" id="job-search" class="input" placeholder="Search address or customer" autocomplete="off">
     <p class="muted small" id="jobs-status"></p>
+    <h2 class="all-title" id="all-title" hidden>All jobs</h2>
     <ul class="job-list" id="job-list"></ul>
   </main>
 </section>
@@ -88,6 +93,7 @@
     </div>
   </header>
   <main class="content">
+    <div class="job-banner" id="job-banner" hidden>📍 Opened from your link: <b id="job-banner-text"></b><br><span>Photos you take here go to this job.</span></div>
     <button class="btn btn-primary btn-xl btn-block" id="btn-camera">📷 Take photos</button>
     <button class="btn btn-secondary btn-block" id="btn-video">🎥 Record video</button>
     <button class="btn btn-secondary btn-block" id="btn-gallery">🖼 Upload from gallery</button>
