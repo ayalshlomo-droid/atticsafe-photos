@@ -182,6 +182,12 @@
   /* ---------------- jobs ---------------- */
   let currentJob = null; // { id, customer, address, name, local }
   function jobsCache() { return LS.get('jobs', []); }
+  // Jobs this phone opened from a link or created lately stay in a worker's (short) list for a week.
+  const KEEP_MS = 7 * 86400000;
+  function keptJobs() { return LS.get('kept', []).filter((k) => k && k.at > Date.now() - KEEP_MS); }
+  function keepJob(id) { if (!id || String(id).indexOf('local-') === 0) return; LS.set('kept', [{ id, at: Date.now() }].concat(keptJobs().filter((k) => k.id !== id)).slice(0, 30)); }
+  const shortDay = (d) => { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? '' : t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+  const dayLabel = (d) => (!d ? '' : d === localDay() ? 'Today' : shortDay(d));
 
   async function renderJobs() {
     if (!session) return;
@@ -207,17 +213,22 @@
     const q = $('job-search').value.trim().toLowerCase();
     drawToday(q);
     const local = (await DB.all('jobs')).map((j) => Object.assign({ local: true }, j));
-    const jobs = local.concat(jobsCache()).filter((j) => !q || j.name.toLowerCase().includes(q) || String(j.address || '').toLowerCase().includes(q));
+    const mode = LS.get('jobsMode', '');
+    const cached = jobsCache();
+    const jobs = local.concat(cached.map((j, i) => Object.assign({ idx: i }, j))).filter((j) => !q || String(j.name || '').toLowerCase().includes(q) || String(j.address || '').toLowerCase().includes(q));
     $('job-list').innerHTML = jobs.map((j) =>
-      '<li class="job-item" data-id="' + esc(j.id) + '" role="button" tabindex="0">' + jobLine(j, j.local ? '<em class="badge-local">Not synced yet</em>' : '') + '</li>').join('') ||
-      '<li class="muted">' + (q ? 'No matching jobs.' : 'No jobs yet. Tap “+ New job”.') + '</li>';
-    $('all-title').hidden = !todayList().length || !!q;
+      '<li class="job-item" ' + (j.id ? 'data-id="' + esc(j.id) + '"' : 'data-new="' + j.idx + '"') + ' role="button" tabindex="0">' +
+      jobLine(j, j.local ? '<em class="badge-local">Not synced yet</em>' : '').replace('<div class="job-text">', '<div class="job-text">' + (j.day ? '<small class="today-when">Job · ' + esc(dayLabel(j.day)) + '</small>' : '')) + '</li>').join('') ||
+      '<li class="muted">' + (q ? 'No matching jobs.' : mode ? 'No booked jobs in the last ' + (LS.get('jobsDays', 7)) + ' days.' : 'No jobs yet. Tap “+ New job”.') + '</li>';
+    $('all-title').textContent = mode ? 'Jobs from the last ' + LS.get('jobsDays', 7) + ' days' : 'All jobs';
+    $('all-title').hidden = (!mode && !todayList().length) || !!q;
   }
   async function refreshJobs() {
     $('jobs-status').textContent = jobsCache().length ? '' : 'Loading jobs…';
     try {
-      const r = await api('jobs');
-      LS.set('jobs', r.jobs.map((j) => ({ id: j.id, name: j.name, customer: j.customer, address: j.address, url: j.url })));
+      const r = await api('jobs', { keep: keptJobs().map((k) => k.id) });
+      LS.set('jobs', r.jobs.map((j) => ({ id: j.id || '', name: j.name, customer: j.customer, address: j.address, url: j.url, day: j.day || '', create: !!j.create })));
+      LS.set('jobsMode', r.limited || ''); LS.set('jobsDays', r.days || 7);
       // "Today" comes from the CRM calendar; keep it with the phone's own date.
       LS.set('today', { date: localDay(), items: Array.isArray(r.today) && r.todayDate === localDay() ? r.today : [] });
       $('jobs-status').textContent = '';
@@ -240,7 +251,7 @@
         const r = await api('createJob', { customer: t.customer, address: t.address }, { timeout: 20000 });
         j = { id: r.job.id, name: r.job.name, customer: r.job.customer, address: r.job.address, url: r.job.url };
         LS.set('jobs', [j].concat(jobsCache().filter((x) => x.id !== j.id)));
-        t.id = j.id; const td = LS.get('today', null); if (td && td.items) { td.items = td.items.map((x) => (x.address === t.address && x.customer === t.customer ? Object.assign({}, x, { id: j.id }) : x)); LS.set('today', td); }
+        keepJob(j.id); t.id = j.id; const td = LS.get('today', null); if (td && td.items) { td.items = td.items.map((x) => (x.address === t.address && x.customer === t.customer ? Object.assign({}, x, { id: j.id }) : x)); LS.set('today', td); }
       } catch (err) {
         li.classList.remove('busy');
         if (err.code === 'bad_pin') return forceLogout();
@@ -250,8 +261,28 @@
     }
     openJob(j);
   });
+  // A booked job with no photo folder yet: make the folder, then open it.
+  async function createFromList(li, t) {
+    li.classList.add('busy');
+    try {
+      const r = await api('createJob', { customer: t.customer, address: t.address }, { timeout: 20000 });
+      const j = { id: r.job.id, name: r.job.name, customer: r.job.customer, address: r.job.address, url: r.job.url, day: t.day || '' };
+      LS.set('jobs', jobsCache().map((x) => (!x.id && x.customer === t.customer && x.address === t.address ? j : x)).filter((x, i, a) => !x.id || a.findIndex((y) => y.id === x.id) === i));
+      keepJob(j.id);
+      return j;
+    } catch (err) {
+      if (err.code === 'bad_pin') { forceLogout(); return null; }
+      toast(err.code === 'network' ? 'No signal. Try again, or use + New job.' : err.message); return null;
+    } finally { li.classList.remove('busy'); }
+  }
   $('job-list').addEventListener('click', async (e) => {
     const li = e.target.closest('.job-item'); if (!li) return;
+    if (li.dataset.new != null) {
+      const t = jobsCache()[Number(li.dataset.new)]; if (!t) return;
+      const j = await createFromList(li, t);
+      if (j) { drawJobList(); openJob(j); }
+      return;
+    }
     const id = li.dataset.id;
     const local = await DB.get('jobs', id);
     const j = local ? Object.assign({ local: true }, local) : jobsCache().find((x) => x.id === id);
@@ -281,6 +312,7 @@
     const id = LS.get('pendingJob', '');
     if (!id || !session) return;
     LS.del('pendingJob');
+    keepJob(id);
     let j = jobsCache().find((x) => x.id === id);
     if (!j) { $('jobs-status').textContent = 'Opening the job…'; await refreshJobs(); j = jobsCache().find((x) => x.id === id); }
     if (!j) { toast('That job link did not work. Pick the job from the list.', 4500); return; }
@@ -304,6 +336,7 @@
       const r = await api('createJob', { customer, address }, { timeout: 20000 });
       const j = { id: r.job.id, name: r.job.name, customer: r.job.customer, address: r.job.address, url: r.job.url };
       LS.set('jobs', [j].concat(jobsCache().filter((x) => x.id !== j.id)));
+      keepJob(j.id);
       $('nj-error').textContent = '';
       stack.pop(); history.replaceState({ d: stack.length }, ''); // replace "new job" with the job screen
       currentJob = j; setJobHead(j); $('job-banner').hidden = true;
@@ -713,6 +746,7 @@
     LS.set('stage_' + serverId, getStage(lj.id));
     const j = { id: serverId, name: r.job.name, customer: r.job.customer, address: r.job.address, url: r.job.url };
     LS.set('jobs', [j].concat(jobsCache().filter((x) => x.id !== serverId)));
+    keepJob(serverId);
     if (currentJob && currentJob.id === lj.id) currentJob = j;
     if (current() === 'jobs') drawJobList();
     return serverId;
